@@ -70,7 +70,7 @@ td.nm{white-space:normal}
   if(disc>0)line('បញ្ចុះតម្លៃ',disc,'- $');line('ថ្លៃដឹកជញ្ជូន',d.ship,'$');line('ពន្ធ',d.tax,'$');line('កែតម្រូវ',d.adj,num(d.adj)<0?'- $':'$');
   el.innerHTML=
    '<img src="logo.png" alt="">'+
-   '<div class="c addr">'+kh('ផ្ទះលេខ 192, ផ្លូវ 150, ភូមិ 5, សង្កាត់ទឹកល្អក់២, ខណ្ឌទួលគោក, រាជធានីភ្នំពេញ 120405, ប្រទេសកម្ពុជា').split(', ').map(function(x){return '<span style="white-space:nowrap">'+x+'</span>'}).join(', ')+'<br>'+kh('092313638')+'</div>'+
+   '<div class="c addr">'+kh('ផ្ទះលេខ 192, ផ្លូវ 150, ភូមិ 5, សង្កាត់ទឹកល្អក់២, ខណ្ឌទួលគោក, រាជធានីភ្នំពេញ 120405, ប្រទេសកម្ពុជា, +85570773888').split(', ').map(function(x){return '<span style="white-space:nowrap">'+x+'</span>'}).join(', ')+'</div>'+
    '<h1>បង្កាន់ដៃ</h1>'+
    '<div class="row"><span>លេខ៖ '+kh(esc(d.no))+'</span><span>ថ្ងៃទី៖ '+kh(esc(date))+'</span></div>'+
    (d.seller?'<div class="row"><span>អ្នកលក់៖ '+kh(esc(d.seller))+'</span></div>':'')+
