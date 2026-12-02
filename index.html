@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ភីង បាន់នី - បង្កាន់ដៃ</title>
+<style>
+@font-face{font-family:'PB Battambang';font-weight:400;src:url('Battambang-Regular.ttf') format('truetype')}
+@font-face{font-family:'PB Battambang';font-weight:700;src:url('Battambang-Bold.ttf') format('truetype')}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:#000}
+body{font-family:'PB Battambang','Battambang',serif;font-size:9.5pt;line-height:1.6}
+#r{width:80mm;padding:3mm 4mm 5mm;margin:0 auto}
+.c{text-align:center}
+#r img{display:block;width:32mm;height:32mm;object-fit:contain;margin:0 auto 1mm}
+.addr{font-size:7pt;line-height:1.65}
+h1{font-size:13pt;font-weight:700;margin:1.5mm 0 1mm;text-align:center;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:2mm;white-space:nowrap}
+.dash{border-top:1px dashed #000;margin:1mm 0}
+table{width:100%;border-collapse:collapse;font-size:8.5pt}
+th{font-weight:700;border-bottom:1px dashed #000;padding:.6mm 0;white-space:nowrap}
+td{padding:.5mm 0;vertical-align:top;white-space:nowrap}
+th,td{text-align:right;padding-left:2.4mm}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left;padding-left:0}
+td:first-child,th:first-child{padding-right:1.5mm;width:1%}
+td:nth-child(2){width:99%}
+td.nm{white-space:normal}
+.sum{padding:.5mm 0}
+.tot{font-weight:700;font-size:10.5pt;border-top:1px solid #000;padding:1.2mm 0}
+.tot.last{border-bottom:1px solid #000}
+.ty{margin-top:3mm;text-align:center;font-size:7pt}
+#bar{text-align:center;padding:8px;background:#fdeef3;font-size:11pt}
+#bar button{font:inherit;padding:6px 22px;border:0;border-radius:6px;background:#e88fae;color:#fff;cursor:pointer}
+@media print{#bar{display:none}}
+</style>
+</head>
+<body>
+<div id="bar"><button onclick="window.print()">បោះពុម្ព</button></div>
+<div id="r"></div>
+<script>
+// Pink Bunny receipt. All sale data comes in the part of the link after "#",
+// which the browser never sends to a server. Nothing is stored.
+(function(){
+  var KH='០១២៣៤៥៦៧៨៩';
+  function kh(s){return String(s).replace(/[0-9]/g,function(d){return KH[+d]})}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function num(x){x=Number(x);return isFinite(x)?x:0}
+  function money(x){return kh(num(x).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,','))}
+  function qty(x){return kh(String(Math.round(num(x)*1000)/1000))}
+  var UNIT={kg:'គ.ក',pcs:'',pc:'',piece:'',pieces:''};
+  function unit(u){u=String(u||'').trim();var k=u.toLowerCase();return Object.prototype.hasOwnProperty.call(UNIT,k)?UNIT[k]:esc(u)}
+  var d;
+  var raw=location.hash.replace(/^#d=/,'').replace(/\+/g,'%20');
+  for(var k=0;k<3&&!d;k++){try{raw=decodeURIComponent(raw);d=JSON.parse(raw)}catch(e){d=null}}
+  var el=document.getElementById('r');
+  if(!d||!d.items){el.innerHTML='<p class="c">សូមចុចប៊ូតុង Print Receipt ក្នុង Zoho Books</p>';return}
+  var dt=String(d.date||'').split('-');
+  var date=dt.length===3?dt[2]+'.'+dt[1]+'.'+dt[0].slice(2):d.date;
+  var total=num(d.total),riel=Math.floor(total*41+0.0000001)*100;
+  var q=0,sum=0,rows=d.items.map(function(i,n){q+=num(i.q);var u=unit(i.u);
+    // full price per line, so a line discount shows in the discount row; tiny weight rounding follows Zoho's amount
+    var full=Math.round(num(i.q)*num(i.r)*100+1e-6)/100,a=Math.abs(full-num(i.a))<0.011?num(i.a):full;sum+=a;
+    return '<tr><td>'+kh(n+1)+'</td><td'+(/\s/.test(i.s||'')?' class="nm"':'')+'>'+kh(esc(i.s))+'</td><td>'+qty(i.q)+(u?' '+u:'')+'</td><td>'+money(i.r)+'</td><td>'+money(a)+'</td></tr>'}).join('');
+  var extra='';
+  var disc=Math.round((sum+num(d.ship)+num(d.tax)+num(d.adj)-total)*100)/100;
+  function line(l,v,m){if(Math.abs(num(v))>=0.005)extra+='<div class="row sum"><span>'+l+'</span><span>'+m+money(Math.abs(num(v)))+'</span></div>'}
+  if(disc>0)line('បញ្ចុះតម្លៃ',disc,'- $');line('ថ្លៃដឹកជញ្ជូន',d.ship,'$');line('ពន្ធ',d.tax,'$');line('កែតម្រូវ',d.adj,num(d.adj)<0?'- $':'$');
+  el.innerHTML=
+   '<img src="logo.png" alt="">'+
+   '<div class="c addr">'+kh('ផ្ទះលេខ 192, ផ្លូវ 150, ភូមិ 5, សង្កាត់ទឹកល្អក់២, ខណ្ឌទួលគោក, រាជធានីភ្នំពេញ 120405, ប្រទេសកម្ពុជា').split(', ').map(function(x){return '<span style="white-space:nowrap">'+x+'</span>'}).join(', ')+'<br>'+kh('092313638')+'</div>'+
+   '<h1>បង្កាន់ដៃ</h1>'+
+   '<div class="row"><span>លេខ៖ '+kh(esc(d.no))+'</span><span>ថ្ងៃទី៖ '+kh(esc(date))+'</span></div>'+
+   (d.seller?'<div class="row"><span>អ្នកលក់៖ '+kh(esc(d.seller))+'</span></div>':'')+
+   '<div class="dash"></div>'+
+   '<table><thead><tr><th>#</th><th>ទំនិញ</th><th>ចំនួន</th><th>តម្លៃ</th><th>សរុប</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+   '<div class="dash"></div>'+
+   '<div class="row sum"><span>ចំនួនសរុបទំនិញ</span><span>'+qty(q)+'</span></div>'+extra+
+   '<div class="row tot"><span>សរុបរួមជាប្រាក់ដុល្លារ</span><span>$'+money(total)+'</span></div>'+
+   '<div class="row tot last"><span>សរុបរួមជាប្រាក់រៀល៖</span><span>'+kh(String(riel).replace(/\B(?=(\d{3})+(?!\d))/g,','))+' ៛</span></div>'+
+   '<div class="ty">សូមអរគុណដែលបានមកទិញទំនិញនៅ ភីង បាន់នី!</div>';
+  function ready(){
+    var tb=el.querySelector("table"),max=tb.parentNode.clientWidth-parseFloat(getComputedStyle(el).paddingLeft)*2,fs=8.5;
+    while(tb.offsetWidth>max+0.5&&fs>6){fs-=0.25;tb.style.fontSize=fs+"pt"}
+    var h=Math.ceil(el.getBoundingClientRect().height/96*25.4)+3;
+    var st=document.createElement('style');st.textContent='@page{size:80mm '+h+'mm;margin:0}';document.head.appendChild(st);
+    if(!/[?&]noprint/.test(location.search))window.print();
+  }
+  var img=el.querySelector('img');
+  var imgp=new Promise(function(z){if(img.complete)z();else{img.onload=img.onerror=z}});
+  var fp=document.fonts?Promise.all([document.fonts.load("400 10pt 'PB Battambang'",'ក'),document.fonts.load("700 10pt 'PB Battambang'",'ក')]).catch(function(){}):Promise.resolve();
+  Promise.all([imgp,fp]).then(function(){setTimeout(ready,150)});
+})();
+</script>
+</body>
+</html>
