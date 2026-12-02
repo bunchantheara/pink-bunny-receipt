@@ -35,10 +35,11 @@ td.nm{white-space:normal}
 #bar{text-align:center;padding:8px;background:#fdeef3;font-size:11pt}
 #bar button{font:inherit;padding:6px 22px;border:0;border-radius:6px;background:#e88fae;color:#fff;cursor:pointer}
 @media print{#bar{display:none}}
+@media screen{.ok,.ok body{background:#ececf0}.ok #r{background:#fff;margin:14px auto;box-shadow:0 1px 6px rgba(0,0,0,.25)}#bar button+button{margin-left:8px}}
 </style>
 </head>
 <body>
-<div id="bar"><button onclick="window.print()">បោះពុម្ព</button></div>
+<div id="bar"><button id="pr">បោះពុម្ព</button><button id="sv" disabled>ផ្ញើ PDF</button></div>
 <div id="r"></div>
 <script>
 // Pink Bunny receipt. All sale data comes in the part of the link after "#",
@@ -86,7 +87,74 @@ td.nm{white-space:normal}
     while(tb.offsetWidth>max+0.5&&fs>6){fs-=0.25;tb.style.fontSize=fs+"pt"}
     var h=Math.ceil(el.getBoundingClientRect().height/96*25.4)+3;
     var st=document.createElement('style');st.textContent='@page{size:80mm '+h+'mm;margin:0}';document.head.appendChild(st);
-    if(!/[?&]noprint/.test(location.search))window.print();
+    document.documentElement.className='ok';
+    document.getElementById('pr').onclick=function(){window.print()};
+    var pdf=makePdf(),sv=document.getElementById('sv');
+    pdf.then(function(f){sv.disabled=false;sv.onclick=function(){send(f)}}).catch(function(){sv.style.display='none'});
+    // phones ignore the page length when they print, so they get the buttons instead of the print window
+    if(!phone)sv.textContent='រក្សាទុក PDF';
+    if(!phone&&!/[?&]noprint/.test(location.search))window.print();
+  }
+  // Draws the receipt as it stands on the page and puts it in a one-page PDF of exactly that length.
+  var phone=window.matchMedia&&matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches;
+  function makePdf(){
+    var box=el.getBoundingClientRect(),W=box.width,H=box.height,k=Math.min(5,Math.sqrt(14e6/(W*H)));
+    var cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);
+    var g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.scale(k,k);
+    var im=el.querySelector('img'),ib=im.getBoundingClientRect();
+    if(im.naturalWidth){var r=Math.min(ib.width/im.naturalWidth,ib.height/im.naturalHeight),iw=im.naturalWidth*r,ih=im.naturalHeight*r;g.drawImage(im,ib.left-box.left+(ib.width-iw)/2,ib.top-box.top+(ib.height-ih)/2,iw,ih)}
+    g.fillStyle='#000';g.strokeStyle='#000';
+    [].forEach.call(el.querySelectorAll('.dash,.tot,th:first-child'),function(e){
+      var c=getComputedStyle(e),b=e.getBoundingClientRect(),q=(e.tagName==='TH'?e.parentNode:e).getBoundingClientRect();
+      [['Top',b.top],['Bottom',b.bottom]].forEach(function(x){
+        if(c['border'+x[0]+'Style']==='none'||!parseFloat(c['border'+x[0]+'Width']))return;
+        var y=x[1]-box.top+(x[0]==='Top'?.5:-.5);
+        g.lineWidth=1;g.setLineDash(c['border'+x[0]+'Style']==='dashed'?[3,2]:[]);g.beginPath();g.moveTo(q.left-box.left,y);g.lineTo(q.right-box.left,y);g.stroke();
+      });
+    });
+    g.textBaseline='alphabetic';
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t;
+    while(t=w.nextNode()){
+      if(!t.data.trim())continue;
+      var c=getComputedStyle(t.parentNode);g.font=c.fontWeight+' '+c.fontSize+" 'PB Battambang',serif";
+      var up=g.measureText('ក').fontBoundingBoxAscent,re=/\S+/g,m,run=null,range=document.createRange();
+      var put=function(){if(run)g.fillText(t.data.slice(run.a,run.b),run.x,run.y)};
+      while(m=re.exec(t.data)){
+        range.setStart(t,m.index);range.setEnd(t,m.index+m[0].length);
+        var b=range.getBoundingClientRect(),y=b.top-box.top+up;
+        if(run&&Math.abs(run.y-y)<2)run.b=m.index+m[0].length;
+        else{put();run={a:m.index,b:m.index+m[0].length,x:b.left-box.left,y:y}}
+      }
+      put();
+    }
+    return new Promise(function(ok,no){cv.toBlob(function(j){
+      if(!j)return no();
+      var fr=new FileReader();fr.onerror=no;fr.onload=function(){
+        var pw=(80/25.4*72).toFixed(2),ph=(H/W*80/25.4*72).toFixed(2),parts=[],len=0,off=[];
+        var add=function(x){parts.push(x);len+=typeof x==='string'?x.length:x.byteLength};
+        var obj=function(n,x){off[n]=len;add(n+' 0 obj\n'+x)};
+        var draw='q '+pw+' 0 0 '+ph+' 0 0 cm /I Do Q';
+        add('%PDF-1.4\n');
+        obj(1,'<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+        obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
+        obj(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+pw+' '+ph+']/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>\nendobj\n');
+        obj(4,'<</Length '+draw.length+'>>\nstream\n'+draw+'\nendstream\nendobj\n');
+        obj(5,'<</Type/XObject/Subtype/Image/Width '+cv.width+'/Height '+cv.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+j.size+'>>\nstream\n');
+        add(fr.result);add('\nendstream\nendobj\n');
+        var x=len,tb='xref\n0 6\n0000000000 65535 f \n';
+        for(var n=1;n<6;n++)tb+=('0000000000'+off[n]).slice(-10)+' 00000 n \n';
+        add(tb+'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF');
+        var name=(String(d.no||'receipt').replace(/[^\w.-]+/g,'-')||'receipt')+'.pdf';
+        ok(new File(parts,name,{type:'application/pdf'}));
+      };fr.readAsArrayBuffer(j);
+    },'image/jpeg',.93)});
+  }
+  function send(f){
+    if(phone&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError')save(f)});return}
+    save(f);
+  }
+  function save(f){
+    var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000);
   }
   var img=el.querySelector('img');
   var imgp=new Promise(function(z){if(img.complete)z();else{img.onload=img.onerror=z}});
