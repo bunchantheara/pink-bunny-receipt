@@ -20,23 +20,50 @@
   button { font-size: 20px; padding: 12px 26px; margin-top: 14px; border-radius: 10px; border: 0; background: #e11d48; color: #fff; }
   .err { color: #b91c1c; font-size: 20px; }
   .part { font-size: 16px; color: #b45309; margin-top: 2px; }
+  .ask { display: none; width: min(88vw, 360px); margin-top: 10px; }
+  .asking .ask { display: block; }
+  .asking .payview { display: none; }
+  .ask .due { font-size: 18px; color: #333; margin-bottom: 14px; }
+  .ask .q { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+  .ask button { width: 100%; margin-top: 0; }
+  .ask .box { border: 1px solid #ddd; border-radius: 12px; padding: 14px; margin-top: 14px; }
+  .ask .box label { display: block; font-size: 16px; margin-bottom: 8px; }
+  .ask input { font-size: 26px; width: 150px; text-align: center; padding: 8px; border: 1px solid #bbb; border-radius: 10px; margin-bottom: 10px; }
+  .ask .alt { background: #fff; color: #e11d48; border: 2px solid #e11d48; }
+  .ask .msg { color: #b91c1c; font-size: 15px; min-height: 20px; margin-bottom: 6px; }
+  .change { background: none; color: #555; font-size: 16px; text-decoration: underline; padding: 6px; margin-top: 8px; }
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap">
   <div class="shop">PINK BUNNY</div>
   <div class="sale" id="sale"></div>
+  <div class="ask" id="ask">
+    <div class="due" id="due"></div>
+    <div class="q">How much by KHQR now?</div>
+    <button id="all"></button>
+    <div class="box">
+      <label for="partIn">Part (dollars)</label>
+      <input id="partIn" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+      <div class="msg" id="msg"></div>
+      <button class="alt" id="partGo">Show QR for this part</button>
+    </div>
+  </div>
+  <div class="payview">
   <div class="part" id="part"></div>
   <div class="amount" id="amount"></div>
   <div class="qr"><img id="qr" alt="KHQR"><div class="over"><div>QR expired</div><button id="again">New QR</button></div></div>
   <div class="hint">Scan with any bank app (KHQR)</div>
   <div class="time" id="time"></div>
+  <button class="change" id="change" style="display:none">Change amount</button>
+  </div>
 </div>
 <script src="qrcode.min.js"></script>
 <script src="khqr.js"></script>
 <script>
 // Pay-with-KHQR page for the Zoho Books "PAID" button.
-// The link carries only #a=<riel amount>&n=<sale number>, and for a split payment &d=<dollars now>&t=<dollars due>;
+// The link carries only #a=<riel amount>&n=<sale number>&t=<dollars still due>, and &d=<dollars now> when the sale fixes the part;
+// with t and no d the page first asks "Pay all" or "Part" (Zoho takes a smaller payment soon after PAID as a part of this sale);
 // the part after # never leaves the browser.
 // The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
 // and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
@@ -46,6 +73,8 @@ var p = new URLSearchParams(location.hash.replace(/^#/, ''));
 var riel = Number(p.get('a')), sale = (p.get('n') || '').slice(0, 40);
 var $ = function (id) { return document.getElementById(id); };
 var timer = null, made = null;
+var dueUsd = null;
+function toRiel(usd) { return Math.floor(usd * 41 + 0.0000001) * 100; }
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 // Puts the sale number in field 62-08 (purpose of transaction); the bank's other 62 fields stay as they are.
 function withPurpose(qr, purpose) {
@@ -80,11 +109,42 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   $('wrap').innerHTML = '<div class="err">This link has no valid amount.<br>Open it again from the sale in Zoho Books.</div>';
 } else {
   $('sale').textContent = sale;
+  var fullRiel = riel;
+  var money = function (n) { return '$' + n.toFixed(2); };
   var dNow = p.get('d'), dDue = p.get('t');
-  if (/^\d+(\.\d{1,2})?$/.test(dNow || '') && /^\d+(\.\d{1,2})?$/.test(dDue || '')) $('part').textContent = 'Part payment: $' + dNow + ' of $' + dDue;
-  $('amount').textContent = fmt(riel) + ' \u17DB';
+  var isUsd = function (x) { return /^\d+(\.\d{1,2})?$/.test(x || ''); };
+  if (isUsd(dDue)) dueUsd = Number(dDue);
   $('again').addEventListener('click', draw);
-  draw();
+  var show = function (r, partLine) {
+    riel = r;
+    $('part').textContent = partLine || '';
+    $('amount').textContent = fmt(riel) + ' \u17DB';
+    document.body.classList.remove('asking');
+    draw();
+  };
+  if (isUsd(dNow) && dueUsd !== null) {
+    show(fullRiel, 'Part payment: $' + dNow + ' of $' + dDue);
+  } else if (dueUsd !== null && dueUsd > 0) {
+    $('due').textContent = 'Still due ' + money(dueUsd) + ' (' + fmt(fullRiel) + ' \u17DB)';
+    $('all').textContent = 'Pay all ' + money(dueUsd);
+    var ask = function () { clearInterval(timer); $('partIn').value = ''; $('msg').textContent = ''; document.body.classList.add('asking'); };
+    $('all').addEventListener('click', function () { show(fullRiel, ''); });
+    $('partIn').addEventListener('input', function () { $('msg').textContent = ''; });
+    $('partGo').addEventListener('click', function () {
+      var t = $('partIn').value.trim().replace(/^\$/, '');
+      if (!/^\d+(\.\d{1,2})?$/.test(t) || !(Number(t) > 0)) { $('msg').textContent = 'Enter the dollars to pay now, for example 8.00'; return; }
+      var part = Number(t);
+      if (part >= dueUsd) { $('msg').textContent = 'A part must be less than ' + money(dueUsd) + '. To pay everything, tap Pay all.'; return; }
+      var r = toRiel(part);
+      if (r < 100) { $('msg').textContent = 'Too small: the least is 100 \u17DB.'; return; }
+      show(r, 'Part payment: ' + money(part) + ' of ' + money(dueUsd));
+    });
+    $('change').style.display = '';
+    $('change').addEventListener('click', ask);
+    ask();
+  } else {
+    show(fullRiel, '');
+  }
 }
 </script>
 </body>
