@@ -19,12 +19,14 @@
   .time { font-size: 14px; color: #666; margin-top: 6px; }
   button { font-size: 20px; padding: 12px 26px; margin-top: 14px; border-radius: 10px; border: 0; background: #e11d48; color: #fff; }
   .err { color: #b91c1c; font-size: 20px; }
+  .part { font-size: 16px; color: #b45309; margin-top: 2px; }
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap">
   <div class="shop">PINK BUNNY</div>
   <div class="sale" id="sale"></div>
+  <div class="part" id="part"></div>
   <div class="amount" id="amount"></div>
   <div class="qr"><img id="qr" alt="KHQR"><div class="over"><div>QR expired</div><button id="again">New QR</button></div></div>
   <div class="hint">Scan with any bank app (KHQR)</div>
@@ -34,8 +36,10 @@
 <script src="khqr.js"></script>
 <script>
 // Pay-with-KHQR page for the Zoho Books "PAID" button.
-// The link carries only #a=<riel amount>&n=<sale number>; the part after # never leaves the browser.
-// The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes).
+// The link carries only #a=<riel amount>&n=<sale number>, and for a split payment &d=<dollars now>&t=<dollars due>;
+// the part after # never leaves the browser.
+// The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
+// and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
 var SHOP_QR = '00020101021115311974011600520446SBPL1000231208130580016sbplkhppxxx@sbpl011600000000001403980214Sathapana Bank5204599953031165802KH5921Pink Bunny Santhormok6010PHNOM PENH62460109SPNTUTORT0309MV19615560716000000000013888163047DCC';
 var MINUTES = 15;
 var p = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -43,9 +47,25 @@ var riel = Number(p.get('a')), sale = (p.get('n') || '').slice(0, 40);
 var $ = function (id) { return document.getElementById(id); };
 var timer = null, made = null;
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+// Puts the sale number in field 62-08 (purpose of transaction); the bank's other 62 fields stay as they are.
+function withPurpose(qr, purpose) {
+  var pv = String(purpose || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 25);
+  if (!pv) return qr;
+  var f = KHQR.parse(qr), i;
+  for (i = 0; i < f.length; i++) if (f[i].tag === '62') break;
+  var subs = i < f.length ? KHQR.parse(f[i].value) : [];
+  subs = subs.filter(function (x) { return x.tag !== '08'; });
+  subs.push({ tag: '08', value: pv });
+  var v = subs.map(function (x) { return x.tag + ('0' + x.value.length).slice(-2) + x.value; }).join('');
+  if (v.length > 99) return qr;
+  if (i < f.length) f[i].value = v;
+  else { f.push({ tag: '62', value: v }); f.sort(function (a, b) { return Number(a.tag) - Number(b.tag); }); }
+  return KHQR.build(f);
+}
 function draw() {
   document.body.classList.remove('expired');
   made = KHQR.makeDynamic(SHOP_QR, riel, 'KHR', MINUTES, Date.now(), 'expiry');
+  made.qr = withPurpose(made.qr, sale);
   var q = qrcode(0, 'M'); q.addData(made.qr); q.make();
   $('qr').src = q.createDataURL(8, 4);
   window.currentQR = made.qr;
@@ -60,6 +80,8 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   $('wrap').innerHTML = '<div class="err">This link has no valid amount.<br>Open it again from the sale in Zoho Books.</div>';
 } else {
   $('sale').textContent = sale;
+  var dNow = p.get('d'), dDue = p.get('t');
+  if (/^\d+(\.\d{1,2})?$/.test(dNow || '') && /^\d+(\.\d{1,2})?$/.test(dDue || '')) $('part').textContent = 'Part payment: $' + dNow + ' of $' + dDue;
   $('amount').textContent = fmt(riel) + ' \u17DB';
   $('again').addEventListener('click', draw);
   draw();
