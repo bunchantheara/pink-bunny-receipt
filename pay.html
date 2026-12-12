@@ -52,7 +52,7 @@
   <div class="payview">
   <div class="part" id="part"></div>
   <div class="amount" id="amount"></div>
-  <div class="qr"><img id="qr" alt="KHQR"><div class="over"><div>QR expired</div><button id="again">New QR</button></div></div>
+  <div class="qr"><img id="qr" alt="KHQR"><div class="over"><div>QR expired</div><div id="retap" style="display:none;padding:8px 20px">Close this page and tap PAID again in Zoho Books.</div><button id="again">New QR</button></div></div>
   <div class="hint">Scan with any bank app (KHQR)</div>
   <div class="time" id="time"></div>
   <button class="change" id="change" style="display:none">Change amount</button>
@@ -74,6 +74,8 @@ var riel = Number(p.get('a')), sale = (p.get('n') || '').slice(0, 40);
 var $ = function (id) { return document.getElementById(id); };
 var timer = null, made = null;
 var dueUsd = null;
+// Opened by the PAID button: every QR on this page stops 15 minutes after PAID, because Zoho waits only a little longer for the money.
+var deadline = null;
 function toRiel(usd) { return Math.floor(usd * 41 + 0.0000001) * 100; }
 // The dollars Zoho records for a part: the riel received / 4,100, to the cent (same rule as the payment webhook).
 function toUsd(r) { return Math.round(r / 41) / 100; }
@@ -95,7 +97,9 @@ function withPurpose(qr, purpose) {
 }
 function draw() {
   document.body.classList.remove('expired');
-  made = KHQR.makeDynamic(SHOP_QR, riel, 'KHR', MINUTES, Date.now(), 'expiry');
+  var now = Date.now();
+  if (deadline !== null && deadline - now < 1000) { clearInterval(timer); $('time').textContent = ''; $('qr').removeAttribute('src'); document.body.classList.add('expired'); return; }
+  made = KHQR.makeDynamic(SHOP_QR, riel, 'KHR', deadline === null ? MINUTES : (deadline - now) / 60000, now, 'expiry');
   made.qr = withPurpose(made.qr, sale);
   var q = qrcode(0, 'M'); q.addData(made.qr); q.make();
   $('qr').src = q.createDataURL(8, 4);
@@ -115,7 +119,12 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   var money = function (n) { return '$' + n.toFixed(2); };
   var dNow = p.get('d'), dDue = p.get('t');
   var isUsd = function (x) { return /^\d+(\.\d{1,2})?$/.test(x || ''); };
-  if (isUsd(dDue)) dueUsd = Number(dDue);
+  if (isUsd(dDue)) {
+    dueUsd = Number(dDue);
+    deadline = Date.now() + MINUTES * 60000;
+    $('again').style.display = 'none';
+    $('retap').style.display = '';
+  }
   $('again').addEventListener('click', draw);
   var show = function (r, partLine) {
     riel = r;

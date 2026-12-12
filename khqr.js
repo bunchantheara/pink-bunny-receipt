@@ -105,7 +105,7 @@
     var cur = currency === 'KHR' ? '116' : '840';
     var amt = currency === 'KHR' ? String(Math.round(Number(amount))) : Number(amount).toFixed(2);
     if (!(Number(amt) > 0)) throw new Error('Amount must be more than 0');
-    var now = nowMs || Date.now(), exp = now + (minutes || 10) * 60000;
+    var now = nowMs || Date.now(), exp = Math.round(now + (minutes || 10) * 60000);
     f.push({ tag: '01', value: style === 'static' ? '11' : '12' }, { tag: '53', value: cur }, { tag: '54', value: amt });
     if (style === 'expiry') f.push({ tag: '99', value: field('00', String(now)) + field('01', String(exp)) });
     if (style === 'created') f.push({ tag: '99', value: field('00', String(now)) });
