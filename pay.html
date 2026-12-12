@@ -75,6 +75,8 @@ var $ = function (id) { return document.getElementById(id); };
 var timer = null, made = null;
 var dueUsd = null;
 function toRiel(usd) { return Math.floor(usd * 41 + 0.0000001) * 100; }
+// The dollars Zoho records for a part: the riel received / 4,100, to the cent (same rule as the payment webhook).
+function toUsd(r) { return Math.round(r / 41) / 100; }
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 // Puts the sale number in field 62-08 (purpose of transaction); the bank's other 62 fields stay as they are.
 function withPurpose(qr, purpose) {
@@ -137,7 +139,8 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       if (part >= dueUsd) { $('msg').textContent = 'A part must be less than ' + money(dueUsd) + '. To pay everything, tap Pay all.'; return; }
       var r = toRiel(part);
       if (r < 100) { $('msg').textContent = 'Too small: the least is 100 \u17DB.'; return; }
-      show(r, 'Part payment: ' + money(part) + ' of ' + money(dueUsd));
+      if (r >= fullRiel) { $('msg').textContent = 'In riel that is the whole amount. Tap Pay all.'; return; }
+      show(r, 'Part payment: ' + money(toUsd(r)) + ' of ' + money(dueUsd));
     });
     $('change').style.display = '';
     $('change').addEventListener('click', ask);
