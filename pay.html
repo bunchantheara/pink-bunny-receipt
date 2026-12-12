@@ -15,6 +15,8 @@
   .qr img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
   .qr .over { position: absolute; inset: 0; background: rgba(255,255,255,.93); display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 20px; }
   .expired .qr .over { display: flex; }
+  .expired .change { display: none; }
+  #qr:not([src]) { visibility: hidden; }
   .hint { font-size: 17px; margin-top: 12px; }
   .time { font-size: 14px; color: #666; margin-top: 6px; }
   button { font-size: 20px; padding: 12px 26px; margin-top: 14px; border-radius: 10px; border: 0; background: #e11d48; color: #fff; }
@@ -56,6 +58,7 @@
   <div class="hint">Scan with any bank app (KHQR)</div>
   <div class="time" id="time"></div>
   <button class="change" id="change" style="display:none">Change amount</button>
+  <div class="time" id="next" style="display:none">Next part: wait for PART PAID on the SUNMI, then close this page and tap PAID again.<br>Wrong amount: close this page and tap PAID again.</div>
   </div>
 </div>
 <script src="qrcode.min.js"></script>
@@ -65,6 +68,8 @@
 // The link carries only #a=<riel amount>&n=<sale number>&t=<dollars still due>, and &d=<dollars now> when the sale fixes the part;
 // with t and no d the page first asks "Pay all" or "Part" (Zoho takes a smaller payment soon after PAID as a part of this sale);
 // the part after # never leaves the browser.
+// The page adds &x=<when its 15 minutes end> and, after a part QR, &s=1 to its own address, so a reload never restarts the 15 minutes
+// and never offers the old balance again (for the next part the cashier taps PAID again, which brings the new balance).
 // The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
 // and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
 var SHOP_QR = '00020101021115311974011600520446SBPL1000231208130580016sbplkhppxxx@sbpl011600000000001403980214Sathapana Bank5204599953031165802KH5921Pink Bunny Santhormok6010PHNOM PENH62460109SPNTUTORT0309MV19615560716000000000013888163047DCC';
@@ -95,6 +100,9 @@ function withPurpose(qr, purpose) {
   else { f.push({ tag: '62', value: v }); f.sort(function (a, b) { return Number(a.tag) - Number(b.tag); }); }
   return KHQR.build(f);
 }
+function keep(k, v) { p.set(k, v); try { history.replaceState(null, '', '#' + p.toString()); } catch (e) {} }
+// A browser that opens the next sale in this same tab only changes the part after #: load the page again, so it never shows the sale before.
+window.addEventListener('hashchange', function () { location.reload(); });
 function draw() {
   document.body.classList.remove('expired');
   var now = Date.now();
@@ -121,7 +129,9 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   var isUsd = function (x) { return /^\d+(\.\d{1,2})?$/.test(x || ''); };
   if (isUsd(dDue)) {
     dueUsd = Number(dDue);
-    deadline = Date.now() + MINUTES * 60000;
+    var x = Number(p.get('x'));
+    deadline = Math.min(x > 0 ? x : Infinity, Date.now() + MINUTES * 60000);
+    keep('x', deadline);
     $('again').style.display = 'none';
     $('retap').style.display = '';
   }
@@ -149,11 +159,17 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       var r = toRiel(part);
       if (r < 100) { $('msg').textContent = 'Too small: the least is 100 \u17DB.'; return; }
       if (r >= fullRiel) { $('msg').textContent = 'In riel that is the whole amount. Tap Pay all.'; return; }
+      // The rest must be payable by KHQR too (100 \u17DB at least), and no bigger sale should stay open for a few cents.
+      var left = Math.round((dueUsd - toUsd(r)) * 100) / 100;
+      if (toRiel(left) < 100 || (dueUsd >= 1 && left < 0.1)) { $('msg').textContent = 'That leaves only ' + money(left) + '. Tap Pay all.'; return; }
+      keep('s', '1');
+      $('change').style.display = 'none';
+      $('next').style.display = '';
       show(r, 'Part payment: ' + money(toUsd(r)) + ' of ' + money(dueUsd));
     });
     $('change').style.display = '';
     $('change').addEventListener('click', ask);
-    ask();
+    if (p.get('s') === '1') { deadline = 0; draw(); } else ask();
   } else {
     show(fullRiel, '');
   }
