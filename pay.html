@@ -34,6 +34,14 @@
   .ask .alt { background: #fff; color: #e11d48; border: 2px solid #e11d48; }
   .ask .msg { color: #b91c1c; font-size: 15px; min-height: 20px; margin-bottom: 6px; }
   .change { background: none; color: #555; font-size: 16px; text-decoration: underline; padding: 6px; margin-top: 8px; }
+  .ok { display: none; }
+  .done .ok { display: block; }
+  .done .ask, .done .payview { display: none; }
+  .ok .tick { width: 130px; height: 130px; margin: 22px auto 14px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 84px; line-height: 130px; }
+  .ok .word { font-size: 46px; font-weight: 700; color: #15803d; }
+  .ok .sub { font-size: 17px; color: #555; margin-top: 10px; min-height: 24px; }
+  .partdone .ok .tick { background: #d97706; }
+  .partdone .ok .word { color: #b45309; }
 </style>
 </head>
 <body>
@@ -51,6 +59,11 @@
       <button class="alt" id="partGo">Show QR for this part</button>
     </div>
   </div>
+  <div class="ok">
+    <div class="tick">&#10003;</div>
+    <div class="word" id="okWord"></div>
+    <div class="sub" id="okSub"></div>
+  </div>
   <div class="payview">
   <div class="part" id="part"></div>
   <div class="amount" id="amount"></div>
@@ -58,7 +71,7 @@
   <div class="hint">Scan with any bank app (KHQR)</div>
   <div class="time" id="time"></div>
   <button class="change" id="change" style="display:none">Change amount</button>
-  <div class="time" id="next" style="display:none">Next part: wait for PART PAID on the SUNMI, then close this page and tap PAID again.<br>Wrong amount: close this page and tap PAID again.</div>
+  <div class="time" id="next" style="display:none"><span id="nextPart">Next part: wait for PART PAID on the SUNMI, then close this page and tap PAID again.</span><br>Wrong amount: close this page and tap PAID again.</div>
   </div>
 </div>
 <script src="qrcode.min.js"></script>
@@ -70,6 +83,7 @@
 // the part after # never leaves the browser.
 // The page adds &x=<when its 15 minutes end> and, after a part QR, &s=1 to its own address, so a reload never restarts the 15 minutes
 // and never offers the old balance again (for the next part the cashier taps PAID again, which brings the new balance).
+// With &c=<check code> the page closes itself when Zoho has saved the payment: see "listen" below.
 // The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
 // and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
 var SHOP_QR = '00020101021115311974011600520446SBPL1000231208130580016sbplkhppxxx@sbpl011600000000001403980214Sathapana Bank5204599953031165802KH5921Pink Bunny Santhormok6010PHNOM PENH62460109SPNTUTORT0309MV19615560716000000000013888163047DCC';
@@ -104,6 +118,7 @@ function keep(k, v) { p.set(k, v); try { history.replaceState(null, '', '#' + p.
 // A browser that opens the next sale in this same tab only changes the part after #: load the page again, so it never shows the sale before.
 window.addEventListener('hashchange', function () { location.reload(); });
 function draw() {
+  if (finished) return;
   document.body.classList.remove('expired');
   var now = Date.now();
   if (deadline !== null && deadline - now < 1000) { clearInterval(timer); $('time').textContent = ''; $('qr').removeAttribute('src'); document.body.classList.add('expired'); return; }
@@ -119,10 +134,129 @@ function tick() {
   $('time').textContent = left > 0 ? 'Valid for ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
   if (left <= 0) { clearInterval(timer); document.body.classList.add('expired'); }
 }
+// --- Closes itself when the sale is paid ---
+// The PAID button adds &c=<64 hex>: the check of Zoho's secret "paid" code (first half) and of its "part" code (second half), new for every tap.
+// When a payment is saved on the sale, Zoho sends the secret code to the mailbox named c on ntfy.sh, a free message service.
+// Only that code is in the message: no name, sale number or amount. Only Zoho can make a code that fits its check,
+// so a person who reads this page's address still cannot make it say PAID.
+// Without c, without internet or without a message, the page works as before: 15 minutes, then closed by hand.
+var RELAY = 'ntfy.sh';
+var CLOSE_MS = 3000, PART_MS = 5000; // how long PAID and PART PAID stay on the screen
+var LATE_MS = 10 * 60000;            // after the 15 minutes it still listens this long, for a late bank alert
+var check = /^[0-9a-f]{64}$/.test(p.get('c') || '') ? p.get('c') : '';
+var finished = false, frame = null, mine = 0;
+function sha256(t) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) {
+    return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  });
+}
+function finish(kind) {
+  if (finished) return;
+  finished = true;
+  var part = kind === 'part', rest = part ? 'For the rest, tap PAID again in Zoho Books.' : '';
+  clearInterval(timer);
+  $('qr').removeAttribute('src');
+  window.currentQR = null;
+  if (frame) frame.remove();
+  try { sessionStorage.setItem('pbdone', check + kind); } catch (e) {} // a reload shows this again, never the paid QR
+  $('okWord').textContent = part ? 'PART PAID' : 'PAID';
+  $('okSub').textContent = rest;
+  document.title = (part ? 'PART PAID' : 'PAID') + ' - ' + (sale || 'Pink Bunny');
+  document.body.classList.add('done');
+  if (part) document.body.classList.add('partdone'); // orange: not everything is paid
+  setTimeout(function () {
+    window.close();
+    // Some phone browsers do not let a page close itself.
+    setTimeout(function () { $('okSub').textContent = (rest ? rest + ' ' : '') + 'You can close this page.'; }, 800);
+  }, part ? PART_MS : CLOSE_MS);
+}
+function take(text) {
+  var m = null;
+  try { m = JSON.parse(text); } catch (e) { return; }
+  if (!m || m.event !== 'message' || !/^[0-9a-f]{64}$/.test(m.message || '')) return;
+  sha256(m.message).then(function (h) {
+    h = h.slice(0, 32);
+    if (h === check.slice(0, 32)) finish('paid');
+    else if (h === check.slice(32)) finish('part');
+  });
+}
+// Listens to the mailbox. It runs in a frame of its own without an address (sandbox), so the message service sees only the random
+// mailbox name, never which website asks.
+// The open line brings the message at once. A line that does not open in 8 seconds, or breaks, is opened again (after 2, 4, 8, then 15 seconds).
+// And a question, for a phone that slept or a line that broke without a sign: every 10 seconds, every 30 while the line is open,
+// once a minute when the service refuses (it lets one shop ask about 12 times a minute, all its pages together).
+function mailbox(host, box, until) {
+  var sock = null, wait = 2000, lastAsk = 0, refused = false;
+  function tell(t) { parent.postMessage(t, '*'); }
+  function over() { return Date.now() > until; }
+  function openLine() {
+    if (over()) return;
+    var ws, t;
+    try { ws = new WebSocket('wss://' + host + '/' + box + '/ws?since=all'); } catch (e) { return; }
+    sock = ws;
+    t = setTimeout(function () { ws.close(); }, 8000);
+    ws.onopen = function () { clearTimeout(t); wait = 2000; };
+    ws.onmessage = function (e) { tell(e.data); };
+    ws.onclose = function () { clearTimeout(t); if (!over()) { setTimeout(openLine, refused ? 60000 : wait); wait = Math.min(wait * 2, 15000); } };
+  }
+  function askNow() {
+    lastAsk = Date.now();
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 8000);
+    fetch('https://' + host + '/' + box + '/json?poll=1&since=all', { signal: c.signal, cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function (r) { refused = r.status === 429; return r.ok ? r.text() : ''; })
+      .then(function (s) { s.split('\n').forEach(tell); })
+      .catch(function () {})
+      .then(function () { clearTimeout(t); });
+  }
+  openLine();
+  setInterval(function () {
+    if (over()) { if (sock) sock.close(); return; }
+    if (Date.now() - lastAsk > (refused ? 55000 : sock && sock.readyState === 1 ? 28000 : 5000)) askNow();
+  }, 10000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastAsk > 2000) askNow(); });
+}
+function listen(openedMs) {
+  if (finished || !check || !window.crypto || !crypto.subtle || !window.WebSocket || !window.AbortController) return;
+  frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.style.display = 'none';
+  frame.srcdoc = '<script>(' + mailbox + ')("' + RELAY + '","' + check + '",' + (openedMs + MINUTES * 60000 + LATE_MS) + ')<\/script>';
+  window.addEventListener('message', function (e) { if (frame && e.source === frame.contentWindow) take(e.data); });
+  document.body.appendChild(frame);
+  $('nextPart').textContent = 'This page closes by itself when the money arrives. If the SUNMI shows PART PAID and this page is still open, close it and tap PAID again.';
+}
+// PAID tapped again on this sale: the newest page in this browser stays and an older one gives way, so no old QR is left open after the payment.
+// Only this browser remembers it: {sale number: when its newest page ends}. A page writes there once, when it opens, and later only reads
+// (pages that write when another page has written would wake each other without end).
+function pages() {
+  var m = null;
+  try { m = JSON.parse(localStorage.getItem('pbnewest')); } catch (e) {}
+  return m && typeof m === 'object' ? m : {};
+}
+function signIn() {
+  var m = pages(), k;
+  // A time later than 15 minutes from now cannot be real (the phone's clock was set back): this page then counts as the newest.
+  if (m[sale] >= mine && m[sale] <= Date.now() + MINUTES * 60000) return;
+  for (k in m) if (!(m[k] > Date.now() - 30 * 60000)) delete m[k];
+  m[sale] = mine;
+  try { localStorage.setItem('pbnewest', JSON.stringify(m)); } catch (e) {}
+}
+function giveWay() {
+  if (finished || !(pages()[sale] > mine)) return;
+  deadline = 0;
+  document.body.classList.remove('asking');
+  draw();
+  $('retap').textContent = 'A newer QR is open for this sale. Close this page.';
+  window.close();
+}
+
 if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   $('wrap').innerHTML = '<div class="err">This link has no valid amount.<br>Open it again from the sale in Zoho Books.</div>';
 } else {
   $('sale').textContent = sale;
+  var was = '';
+  try { was = sessionStorage.getItem('pbdone') || ''; } catch (e) {}
+  if (check && was.slice(0, 64) === check) finish(was.slice(64) === 'part' ? 'part' : 'paid');
   var fullRiel = riel;
   var money = function (n) { return '$' + n.toFixed(2); };
   var dNow = p.get('d'), dDue = p.get('t');
@@ -132,6 +266,8 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     var x = Number(p.get('x'));
     deadline = Math.min(x > 0 ? x : Infinity, Date.now() + MINUTES * 60000);
     keep('x', deadline);
+    mine = deadline;
+    try { listen(deadline - MINUTES * 60000); } catch (e) {} // whatever happens there, the QR still shows
     $('again').style.display = 'none';
     $('retap').style.display = '';
   }
@@ -172,6 +308,12 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     if (p.get('s') === '1') { deadline = 0; draw(); } else ask();
   } else {
     show(fullRiel, '');
+  }
+  if (mine && sale) {
+    signIn();
+    giveWay();
+    window.addEventListener('storage', giveWay);
+    document.addEventListener('visibilitychange', giveWay);
   }
 }
 </script>
