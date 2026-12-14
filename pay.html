@@ -10,14 +10,14 @@
   .wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; text-align: center; }
   .shop { font-size: 15px; letter-spacing: .04em; color: #555; }
   .sale { font-size: 17px; margin-top: 4px; color: #333; }
-  .amount { font-size: 44px; font-weight: 700; margin: 6px 0 10px; }
-  .qr { position: relative; width: min(88vw, 62vh); aspect-ratio: 1 / 1; }
+  .amount { font-size: 40px; font-weight: 700; margin: 2px 0 6px; }
+  .qr { position: relative; margin: 0 auto; width: min(88vw, 56vh); aspect-ratio: 1 / 1; }
   .qr img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
   .qr .over { position: absolute; inset: 0; background: rgba(255,255,255,.93); display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 20px; }
   .expired .qr .over { display: flex; }
   .expired .change { display: none; }
   #qr:not([src]) { visibility: hidden; }
-  .hint { font-size: 17px; margin-top: 12px; }
+  .hint { font-size: 17px; margin-top: 8px; }
   .time { font-size: 14px; color: #666; margin-top: 6px; }
   button { font-size: 20px; padding: 12px 26px; margin-top: 14px; border-radius: 10px; border: 0; background: #e11d48; color: #fff; }
   .err { color: #b91c1c; font-size: 20px; }
@@ -27,13 +27,26 @@
   .asking .payview { display: none; }
   .ask .due { font-size: 18px; color: #333; margin-bottom: 14px; }
   .ask .q { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
-  .ask button { width: 100%; margin-top: 0; }
+  .two { display: flex; gap: 10px; }
+  .two button { flex: 1; margin-top: 0; padding: 12px 6px; font-family: inherit; }
+  .two span { display: block; font-size: 17px; line-height: 22px; }
+  .two b { display: block; font-size: 24px; line-height: 34px; white-space: nowrap; }
+  .khr { background: #e11d48; }
+  .usd { background: #1d4ed8; }
   .ask .box { border: 1px solid #ddd; border-radius: 12px; padding: 14px; margin-top: 14px; }
   .ask .box label { display: block; font-size: 16px; margin-bottom: 8px; }
   .ask input { font-size: 26px; width: 150px; text-align: center; padding: 8px; border: 1px solid #bbb; border-radius: 10px; margin-bottom: 10px; }
-  .ask .alt { background: #fff; color: #e11d48; border: 2px solid #e11d48; }
+  .ask .alt { background: #fff; border: 2px solid; font-size: 18px; }
+  .ask .alt.khr { color: #e11d48; }
+  .ask .alt.usd { color: #1d4ed8; }
   .ask .msg { color: #b91c1c; font-size: 15px; min-height: 20px; margin-bottom: 6px; }
   .change { background: none; color: #555; font-size: 16px; text-decoration: underline; padding: 6px; margin-top: 8px; }
+  .cur { display: inline-flex; gap: 4px; background: #eef0f3; border-radius: 999px; padding: 4px; margin-top: 8px; }
+  .cur button { margin: 0; padding: 8px 20px; font-size: 17px; line-height: 24px; font-family: inherit; border-radius: 999px; background: none; color: #555; }
+  .cur .on { color: #fff; font-weight: 600; }
+  #curKhr.on { background: #e11d48; }
+  #curUsd.on { background: #1d4ed8; }
+  .expired .cur { visibility: hidden; }
   .ok { display: none; }
   .done .ok { display: block; }
   .done .ask, .done .payview { display: none; }
@@ -50,13 +63,19 @@
   <div class="sale" id="sale"></div>
   <div class="ask" id="ask">
     <div class="due" id="due"></div>
-    <div class="q">How much by KHQR now?</div>
-    <button id="all"></button>
-    <div class="box">
-      <label for="partIn">Part (dollars)</label>
+    <div class="q">Ask the customer: riel or dollars?</div>
+    <div class="two">
+      <button class="khr" id="all"><span id="allKhrWord">All in riel</span><b id="allRiel"></b></button>
+      <button class="usd" id="allUsd"><span id="allUsdWord">All in dollars</span><b id="allDollar"></b></button>
+    </div>
+    <div class="box" id="partBox">
+      <label for="partIn">Or only a part (type dollars)</label>
       <input id="partIn" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
       <div class="msg" id="msg"></div>
-      <button class="alt" id="partGo">Show QR for this part</button>
+      <div class="two">
+        <button class="alt khr" id="partGo">Riel QR</button>
+        <button class="alt usd" id="partGoUsd">Dollar QR</button>
+      </div>
     </div>
   </div>
   <div class="ok">
@@ -66,6 +85,7 @@
   </div>
   <div class="payview">
   <div class="part" id="part"></div>
+  <div class="cur" id="cur" style="display:none"><button id="curKhr">៛ Riel</button><button id="curUsd">$ Dollar</button></div>
   <div class="amount" id="amount"></div>
   <div class="qr"><img id="qr" alt="KHQR"><div class="over"><div>QR expired</div><div id="retap" style="display:none;padding:8px 20px">Close this page and tap PAID again in Zoho Books.</div><button id="again">New QR</button></div></div>
   <div class="hint">Scan with any bank app (KHQR)</div>
@@ -79,7 +99,8 @@
 <script>
 // Pay-with-KHQR page for the Zoho Books "PAID" button.
 // The link carries only #a=<riel amount>&n=<sale number>&t=<dollars still due>, and &d=<dollars now> when the sale fixes the part;
-// with t and no d the page first asks "Pay all" or "Part" (Zoho takes a smaller payment soon after PAID as a part of this sale);
+// with t the page first asks: riel or dollars, and (without d) everything or a part (Zoho takes a smaller payment soon after PAID as a part of this sale);
+// one KHQR holds one currency, and the bank puts the money into the shop's account of that currency: riel -> PB (KH), dollars -> PB (USD);
 // the part after # never leaves the browser.
 // The page adds &x=<when its 15 minutes end> and, after a part QR, &s=1 to its own address, so a reload never restarts the 15 minutes
 // and never offers the old balance again (for the next part the cashier taps PAID again, which brings the new balance).
@@ -90,6 +111,7 @@ var SHOP_QR = '00020101021115311974011600520446SBPL1000231208130580016sbplkhppxx
 var MINUTES = 15;
 var p = new URLSearchParams(location.hash.replace(/^#/, ''));
 var riel = Number(p.get('a')), sale = (p.get('n') || '').slice(0, 40);
+var cur = 'KHR', usd = null; // the currency of the QR on the screen, and its dollars
 var $ = function (id) { return document.getElementById(id); };
 var timer = null, made = null;
 var dueUsd = null;
@@ -122,7 +144,7 @@ function draw() {
   document.body.classList.remove('expired');
   var now = Date.now();
   if (deadline !== null && deadline - now < 1000) { clearInterval(timer); $('time').textContent = ''; $('qr').removeAttribute('src'); document.body.classList.add('expired'); return; }
-  made = KHQR.makeDynamic(SHOP_QR, riel, 'KHR', deadline === null ? MINUTES : (deadline - now) / 60000, now, 'expiry');
+  made = KHQR.makeDynamic(SHOP_QR, cur === 'USD' ? usd : riel, cur, deadline === null ? MINUTES : (deadline - now) / 60000, now, 'expiry');
   made.qr = withPurpose(made.qr, sale);
   var q = qrcode(0, 'M'); q.addData(made.qr); q.make();
   $('qr').src = q.createDataURL(8, 4);
@@ -258,7 +280,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   try { was = sessionStorage.getItem('pbdone') || ''; } catch (e) {}
   if (check && was.slice(0, 64) === check) finish(was.slice(64) === 'part' ? 'part' : 'paid');
   var fullRiel = riel;
-  var money = function (n) { return '$' + n.toFixed(2); };
+  var money = function (n) { return '$' + fmt(n.toFixed(2)); };
   var dNow = p.get('d'), dDue = p.get('t');
   var isUsd = function (x) { return /^\d+(\.\d{1,2})?$/.test(x || ''); };
   if (isUsd(dDue)) {
@@ -272,42 +294,59 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     $('retap').style.display = '';
   }
   $('again').addEventListener('click', draw);
-  var show = function (r, partLine) {
-    riel = r;
-    $('part').textContent = partLine || '';
-    $('amount').textContent = fmt(riel) + ' \u17DB';
+  // Shows the QR in this currency. what = what is paid now: r = in riel, u = in dollars (null: the link does not say it, so riel only),
+  // ur = the dollars Zoho records when it is paid in riel, part = not the whole balance.
+  var what = null;
+  var show = function (currency, w) {
+    what = w; cur = currency; riel = w.r; usd = w.u;
+    var d = cur === 'USD';
+    $('part').textContent = w.part ? 'Part payment: ' + money(d ? w.u : w.ur) + ' of ' + money(dueUsd) : '';
+    $('amount').textContent = d ? money(usd) : fmt(riel) + ' \u17DB';
+    $('cur').style.display = usd === null ? 'none' : '';
+    $('curKhr').className = d ? '' : 'on';
+    $('curUsd').className = d ? 'on' : '';
     document.body.classList.remove('asking');
     draw();
   };
-  if (isUsd(dNow) && dueUsd !== null) {
-    show(fullRiel, 'Part payment: $' + dNow + ' of $' + dDue);
-  } else if (dueUsd !== null && dueUsd > 0) {
-    $('due').textContent = 'Still due ' + money(dueUsd) + ' (' + fmt(fullRiel) + ' \u17DB)';
-    $('all').textContent = 'Pay all ' + money(dueUsd);
+  // The customer changes their mind: the same amount in the other currency. Zoho takes both, whichever is paid.
+  $('curKhr').addEventListener('click', function () { if (cur !== 'KHR') show('KHR', what); });
+  $('curUsd').addEventListener('click', function () { if (cur !== 'USD') show('USD', what); });
+  if (dueUsd !== null && dueUsd > 0) {
+    var fixed = isUsd(dNow) && Number(dNow) > 0, nowUsd = fixed ? Number(dNow) : dueUsd;
+    var whole = { r: fullRiel, u: nowUsd, ur: nowUsd, part: fixed };
+    $('due').textContent = fixed ? 'Part payment: ' + money(nowUsd) + ' of ' + money(dueUsd) : 'Still due ' + money(dueUsd);
+    $('allRiel').textContent = fmt(fullRiel) + ' \u17DB';
+    $('allDollar').textContent = money(nowUsd);
+    if (fixed) { $('allKhrWord').textContent = 'Riel'; $('allUsdWord').textContent = 'Dollar'; } // only the part that the sale fixes
+    $('partBox').style.display = fixed ? 'none' : '';
     var ask = function () { clearInterval(timer); $('partIn').value = ''; $('msg').textContent = ''; document.body.classList.add('asking'); };
-    $('all').addEventListener('click', function () { show(fullRiel, ''); });
+    $('all').addEventListener('click', function () { show('KHR', whole); });
+    $('allUsd').addEventListener('click', function () { show('USD', whole); });
     $('partIn').addEventListener('input', function () { $('msg').textContent = ''; });
-    $('partGo').addEventListener('click', function () {
+    var goPart = function (currency) {
       var t = $('partIn').value.trim().replace(/^\$/, '');
       if (!/^\d+(\.\d{1,2})?$/.test(t) || !(Number(t) > 0)) { $('msg').textContent = 'Enter the dollars to pay now, for example 8.00'; return; }
       var part = Number(t);
-      if (part >= dueUsd) { $('msg').textContent = 'A part must be less than ' + money(dueUsd) + '. To pay everything, tap Pay all.'; return; }
+      if (part === dueUsd) { $('msg').textContent = 'That is everything. Use the buttons above.'; return; }
+      if (part > dueUsd) { $('msg').textContent = 'Too much. Type dollars, not riel: less than ' + money(dueUsd) + '.'; return; }
       var r = toRiel(part);
       if (r < 100) { $('msg').textContent = 'Too small: the least is 100 \u17DB.'; return; }
-      if (r >= fullRiel) { $('msg').textContent = 'In riel that is the whole amount. Tap Pay all.'; return; }
       // The rest must be payable by KHQR too (100 \u17DB at least), and no bigger sale should stay open for a few cents.
-      var left = Math.round((dueUsd - toUsd(r)) * 100) / 100;
-      if (toRiel(left) < 100 || (dueUsd >= 1 && left < 0.1)) { $('msg').textContent = 'That leaves only ' + money(left) + '. Tap Pay all.'; return; }
+      // Counted in dollars: in riel the rest is the same or a little more, so the QR may change its currency afterwards.
+      var left = Math.round((dueUsd - part) * 100) / 100;
+      if (r >= fullRiel || toRiel(left) < 100 || (dueUsd >= 1 && left < 0.1)) { $('msg').textContent = 'That leaves only ' + money(left) + '. To pay everything, use the buttons above.'; return; }
       keep('s', '1');
       $('change').style.display = 'none';
       $('next').style.display = '';
-      show(r, 'Part payment: ' + money(toUsd(r)) + ' of ' + money(dueUsd));
-    });
-    $('change').style.display = '';
+      show(currency, { r: r, u: part, ur: toUsd(r), part: true });
+    };
+    $('partGo').addEventListener('click', function () { goPart('KHR'); });
+    $('partGoUsd').addEventListener('click', function () { goPart('USD'); });
+    $('change').style.display = fixed ? 'none' : '';
     $('change').addEventListener('click', ask);
     if (p.get('s') === '1') { deadline = 0; draw(); } else ask();
   } else {
-    show(fullRiel, '');
+    show('KHR', { r: fullRiel, u: null, ur: null, part: false });
   }
   if (mine && sale) {
     signIn();
