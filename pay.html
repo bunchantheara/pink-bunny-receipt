@@ -94,6 +94,23 @@
   .retrybtn { display: block; width: 100%; margin-top: 8px; background: #b45309; font-family: inherit; font-size: 19px; }
   .cashlock #askQ, .cashlock #cashLater, .cashlock #ask > .two, .cashlock #cashGo, .cashlock #partBox, .cashlock #change, .cashlock #cur, .cashlock #again, .cashlock .hint { display: none !important; }
   .cban { margin: 8px 0 2px; background: #dcfce7; border: 2px solid #16a34a; color: #14532d; border-radius: 10px; padding: 7px 10px; font-size: 17px; font-weight: 600; }
+  .waitv { display: none; width: min(92vw, 380px); margin-top: 6px; }
+  .waiting .waitv { display: block; }
+  .waiting .ask, .waiting .payview, .waiting .cashv, .done .waitv { display: none; }
+  .waitv .due { font-size: 18px; color: #333; margin: 6px 0 12px; }
+  .waitv .t { font-size: 17px; line-height: 23px; color: #7c2d12; font-weight: 600; margin-bottom: 8px; }
+  .waitv .card { background: #fff7ed; border: 2px solid #ea580c; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .waitv .card b { display: block; font-size: 36px; line-height: 46px; }
+  .waitv .card span { display: block; font-size: 17px; line-height: 24px; color: #333; }
+  .waitv .q { font-size: 21px; font-weight: 700; margin: 14px 0 10px; }
+  .waitv button { display: block; width: 100%; font-family: inherit; }
+  .waitv .yes { margin-top: 0; background: #15803d; font-size: 22px; font-weight: 700; }
+  .waitv .card .yes { margin-top: 8px; font-size: 19px; padding: 9px 6px; }
+  .waitv .no { margin-top: 10px; background: #fff; border: 2px solid #6b7280; color: #374151; font-weight: 600; padding: 9px 6px; }
+  .waitv .tip { font-size: 15px; line-height: 21px; color: #4b5563; margin-top: 10px; }
+  .waitv .retrybtn { font-size: 19px; }
+  .wnote { width: min(92vw, 380px); box-sizing: border-box; margin: 4px auto 10px; background: #fef3c7; border: 2px solid #d97706; border-radius: 10px; padding: 8px 10px; font-size: 16px; line-height: 22px; color: #7c2d12; font-weight: 600; }
+  .waiting .wnote, .cashing .wnote, .done .wnote { display: none; }
   .cashpaid .ok .sub { font-size: 19px; line-height: 26px; color: #7f1d1d; font-weight: 600; }
 </style>
 </head>
@@ -105,6 +122,7 @@
     <div class="cstat" id="cashStatus" style="display:none"></div>
     <button class="retrybtn" id="cashRetry" style="display:none">Try again</button>
   </div>
+  <div id="waitNoteBox" style="display:none"><div class="wnote" id="waitNote"></div></div>
   <div class="ask" id="ask">
     <div class="due" id="due"></div>
     <div class="taken" id="takenAsk" style="display:none"></div>
@@ -124,6 +142,21 @@
         <button class="alt usd" id="partGoUsd">Dollar QR</button>
       </div>
     </div>
+  </div>
+  <div class="waitv" id="waitv">
+    <div class="due" id="waitDue"></div>
+    <div class="t" id="waitTitle"></div>
+    <div class="card" id="wc0"><b id="wa0"></b><span id="wt0"></span><button class="yes" id="wy0">Yes, this one</button></div>
+    <div class="card" id="wc1"><b id="wa1"></b><span id="wt1"></span><button class="yes" id="wy1">Yes, this one</button></div>
+    <div class="card" id="wc2"><b id="wa2"></b><span id="wt2"></span><button class="yes" id="wy2">Yes, this one</button></div>
+    <div class="card" id="wc3"><b id="wa3"></b><span id="wt3"></span><button class="yes" id="wy3">Yes, this one</button></div>
+    <div class="q" id="waitQ">Is it for this sale?</div>
+    <button class="yes" id="waitYes">Yes, for this sale</button>
+    <div class="cstat" id="waitMsg" style="display:none"></div>
+    <button class="retrybtn" id="waitRetry" style="display:none">Try again</button>
+    <button class="no" id="waitNo">No</button>
+    <div class="tip" id="waitTip">Not sure? Look at the customer's phone: same amount, same time.</div>
+    <div class="tip" id="waitMore" style="display:none">More money is waiting. Not here? Tell the accountant.</div>
   </div>
   <div class="cashv" id="cashv">
     <div class="due" id="cashDue"></div>
@@ -172,6 +205,8 @@
 // and never offers the old balance again (for the next part the cashier taps PAID again, which brings the new balance).
 // Part 2: PAID v2 adds w (the pb_cash address), i, o, u, z, e and h; then the Cash screen saves the cash in Zoho (see "Cash, Part 2"
 // below), and the page keeps its own cash state in its address (cs, cd, cr, ct, cl, ke).
+// PAID v3 adds y, v, f and g when money is waiting for its sale: then the page first asks "Is it for this sale?" (see "Waiting money" below);
+// it keeps that state as gs, gx, gn and gl; gk = a warning when money waits but the page cannot ask.
 // With &c=<check code> the page closes itself when Zoho has saved the payment: see "listen" below.
 // The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
 // and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
@@ -251,7 +286,7 @@ function finish(kind) {
   if (window.cashGuard && window.cashGuard(kind)) return; // Part 2: see "Cash, Part 2" below
   finished = true;
   var part = kind === 'part', cn = part ? cashTaken() : null;
-  var rest = !part ? (window.paidLines || p.get('cl') || '').slice(0, 200) : cn ? 'Cash already taken: ' + cn.k + '.' + (cn.d ? ' The SUNMI says STILL DUE ' + cn.d + ' USD: that is this cash.' : '') + ' Do not take it again. Tell the accountant.' : 'For the rest, tap PAID again in Zoho Books.';
+  var rest = !part ? (window.paidLines || p.get('cl') || '').slice(0, 200) : cn ? 'Cash already taken: ' + cn.k + '.' + (cn.d ? ' The SUNMI says STILL DUE ' + cn.d + ' USD: that is this cash.' : '') + ' Do not take it again. Tell the accountant.' : (window.partLines || p.get('gl') || 'For the rest, tap PAID again in Zoho Books.').slice(0, 200);
   clearInterval(timer);
   $('qr').removeAttribute('src');
   window.currentQR = null;
@@ -267,7 +302,7 @@ function finish(kind) {
     window.close();
     // Some phone browsers do not let a page close itself.
     setTimeout(function () { $('okSub').textContent = (rest ? rest + (/[.!?]$/.test(rest) ? ' ' : '. ') : '') + 'You can close this page.'; }, 800);
-  }, part ? PART_MS : rest ? 6000 : CLOSE_MS);
+  }, part ? (window.partLines || p.get('gl') ? 10000 : PART_MS) : rest ? 6000 : CLOSE_MS);
 }
 function take(text) {
   var m = null;
@@ -275,8 +310,9 @@ function take(text) {
   if (!m || m.event !== 'message' || !/^[0-9a-f]{64}$/.test(m.message || '')) return;
   sha256(m.message).then(function (h) {
     h = h.slice(0, 32);
-    if (h === check.slice(0, 32)) finish('paid');
-    else if (h === check.slice(32)) finish('part');
+    if (h === check.slice(0, 32)) { if (!(window.waitPlain && window.waitPlain())) finish('paid'); }
+    else if (h === check.slice(32)) { if (!(window.waitPlain && window.waitPlain())) finish('part'); }
+    else if (window.waitSignal && window.waitSignal(h)) return;
     else if (window.cashSignal) window.cashSignal(h);
   });
 }
@@ -346,6 +382,7 @@ function giveWay() {
   deadline = 0;
   document.body.classList.remove('asking');
   document.body.classList.remove('cashing');
+  document.body.classList.remove('waiting');
   draw();
   $('retap').textContent = 'A newer QR is open for this sale. Close this page.';
   window.close();
@@ -752,8 +789,137 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       else if (cash2.sent && !cash2.busy && $('cashStatus').className === 'cstat retry') tell(lateText(), 'stop');
     }, mine - Date.now() + 1500);
     })();
+    // --- Waiting money (18 Dec): money that came by KHQR and fits no sale by itself. With y, v, f and g from PAID v3 the page first asks
+    // "Is it for this sale?". Yes goes to the webhook pb_wait, which records that money on this sale; its answer comes as a signal through the
+    // page's mailbox, one of six (f): not saved (0 = tap PAID again, 1 = used or in doubt), 2 = saved twice, 3 = saved and all paid, 4 = saved
+    // and the page's own sum of the rest is right, 5 = saved, but the page's sum is not right any more. One money per page. A send again is safe: Zoho
+    // records one waiting payment one time only. No = the usual page. The plain paid / part signals belong to ANOTHER payment: after a Yes they
+    // never count as its answer. The page keeps its state in its address: gs = <the money that was sent>, gx = <not-saved signal + 1>, gn = 1
+    // (No was tapped), gl = the words of PART PAID.
+    var wait3 = null;
+    (function () {
+    var Y = p.get('y') || '', I = p.get('i') || '', O = p.get('o') || '', V = p.get('v') || '', F = p.get('f') || '', G = p.get('g') || '', K = p.get('gk') || '';
+    var note = function (t) { $('waitNote').textContent = t; $('waitNoteBox').style.display = t ? '' : 'none'; };
+    var ASIDE = 'Money is waiting for its sale. If this customer has paid already, do not take money again. Tell the accountant.';
+    if (K === 'w') note(ASIDE);
+    if (K === 'r') note('The waiting list could not be read. If this customer has paid already, do not take money again. Tell the accountant.');
+    if (fixed || !G || !check || !(frame || finished) || !/^PB-[A-Z0-9-]{1,20}$/.test(sale) || !/^https:\/\/www\.zohoapis\.com\/books\/v3\/settings\/incomingwebhooks\/[^?#\s]+\?[^#\s]+$/.test(Y) || !/^[0-9A-Za-z-]{1,40}$/.test(I) || !/^\d{10,15}$/.test(O) || !/^[A-Za-z0-9 .-]{1,30}$/.test(V) || !/^[0-9a-f]{192}$/.test(F)) { if (G) note(ASIDE); return; }
+    var N = '\u00a0', RIEL = N + '\u17db', two = function (n) { return ('0' + n).slice(-2); };
+    var say = function (cur, n) { return cur === 'USD' ? money(n) : fmt(n) + RIEL; };
+    var list = G.split('|').slice(0, 4).map(function (x) {
+      var m = /^([0-9A-Za-z-]{1,40})_(KHR|USD)_(\d{1,9}(?:\.\d{1,2})?)_(\d{13})_([0-9a-f]{32})_([A-Za-z0-9 .*-]{0,60})(_S)?$/.exec(x);
+      if (!m) return null;
+      var n = Number(m[3]), d = new Date(Number(m[4]) + 7 * 3600000), full = m[2] === 'USD' ? dueUsd : fullRiel; // the shop's clock, +7
+      var u = m[2] === 'USD' ? n : toUsd(n), w = { id: m[1], cur: m[2], n: n, z: m[5], text: say(m[2], n), over: 0, left: 0, here: !!m[7] };
+      var bank = m[6].replace(/\*.*$/, '').replace(/\bPlc\.?/i, '').replace(/\s+/g, ' ').trim();
+      w.when = two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + (bank ? ', from ' + bank : '');
+      // As pb_wait: worth more than the balance (to the cent) = too much; worth the balance, or the full riel price or more = everything.
+      // here = a Yes for this very sale was not finished: it may be in the balance already, so nothing is worked out; pb_wait looks and answers.
+      if (w.here) return w;
+      if (u > dueUsd) w.over = Math.round((n - full) * 100) / 100;
+      else if (u < dueUsd && n < full) { if (!(u >= 0.01)) return null; w.left = Math.round((dueUsd - u) * 100) / 100; }
+      return w;
+    }).filter(Boolean);
+    if (!list.length) { note(ASIDE); return; }
+    var saving = list.some(function (w) { return w.here; });
+    wait3 = { no: 0, ans: 0, busy: false, tries: 0, t: null, w: null, over: false, other: false };
+    var late = function () { return !(mine > Date.now() + 1000); };
+    var OLD = 'This page is older than 15 minutes. Close it and tap PAID again.';
+    var NOT = ['Close this page and tap PAID again. Still not? Tell the accountant.', 'It is already used, or it was recorded by hand. Do not take money again. Tell the accountant.', 'Zoho saved this money twice. Take no more money for this sale. Tell the accountant.'];
+    var tell = function (text, kind) { // '' = blue (working), 'retry' = yellow with Try again, 'stop' = red
+      $('waitMsg').textContent = text; $('waitMsg').className = 'cstat' + (kind ? ' ' + kind : ''); $('waitMsg').style.display = text ? '' : 'none';
+      $('waitRetry').style.display = kind === 'retry' ? '' : 'none';
+    };
+    var cards = function (only) { // all the waiting money, or only the one that was chosen
+      var one = list.length === 1 || !!only, k;
+      $('waitTitle').textContent = one ? 'This money is waiting' : 'Which money is for this sale?';
+      $('waitTitle').style.display = only ? 'none' : '';
+      for (k = 0; k < 4; k++) {
+        var w = list[k];
+        $('wc' + k).style.display = w && (!only || w === only) ? '' : 'none';
+        if (w) { $('wa' + k).textContent = w.text; $('wt' + k).textContent = w.when; }
+        $('wy' + k).style.display = one ? 'none' : '';
+      }
+      ['waitQ', 'waitYes'].forEach(function (i) { $(i).style.display = one && !only ? '' : 'none'; });
+      ['waitNo', 'waitTip'].forEach(function (i) { $(i).style.display = only ? 'none' : ''; });
+      $('waitNo').textContent = one ? 'No' : 'No, none of these';
+      $('waitMore').style.display = K === 'm' && !only ? '' : 'none';
+    };
+    var stop = function (text) { clearTimeout(wait3.t); wait3.busy = false; wait3.over = true; tell(text, 'stop'); };
+    var notSaved = function (k) { stop((k === 3 ? '' : wait3.w.text + ' is not saved on this sale. ') + NOT[k - 1]); };
+    var miss = function (no, text) {
+      if (no !== wait3.no || wait3.ans === no || finished || wait3.over) return;
+      clearTimeout(wait3.t); wait3.busy = false; wait3.tries++;
+      if (wait3.other) tell('Another payment came on this sale just now. Do not take money again. Close this page and tap PAID again: it shows what Zoho has.', 'stop');
+      else if (late()) tell('Zoho did not confirm. ' + OLD + ' The new page shows what Zoho has.', 'stop');
+      else tell(text + (wait3.tries >= 2 ? ' Still nothing? Close this page and tap PAID again.' : ''), 'retry');
+    };
+    var SAFE = 'it is safe, nothing is saved twice.';
+    var send = function () {
+      var w = wait3.w; if (!w || wait3.busy || wait3.over || finished) return;
+      if (late()) { tell(wait3.tries || wait3.no ? 'Zoho did not confirm. ' + OLD + ' The new page shows what Zoho has.' : OLD, 'stop'); return; }
+      var no = ++wait3.no, ctl = window.AbortController ? new AbortController() : null;
+      wait3.busy = true; tell('Saving ' + w.text + ' on ' + sale + ' ...', '');
+      wait3.t = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } miss(no, 'Zoho did not confirm yet. Tap Try again: ' + SAFE); }, 20000);
+      var net = function () { if (!(ctl && ctl.signal.aborted)) miss(no, 'No internet. Check the internet, then tap Try again: ' + SAFE); };
+      try {
+        var o = { method: 'POST', mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
+        if (ctl) o.signal = ctl.signal;
+        fetch(Y + '&a=yes&i=' + encodeURIComponent(I) + '&o=' + O + '&u=' + encodeURIComponent(V) + '&z=' + w.z + '&n=' + encodeURIComponent(sale) + '&t=' + dueUsd.toFixed(2) + '&g=' + encodeURIComponent(w.id), o).then(function () {}, net);
+      } catch (e) { net(); }
+    };
+    var yes = function (w) {
+      if (!w || wait3.w || wait3.busy || wait3.over || finished) return;
+      if (late()) { tell(OLD, 'stop'); return; }
+      if (w.over) { cards(w); stop(w.text + ' is ' + say(w.cur, w.over) + ' too much for this sale. Do not take money again. Tell the accountant.'); return; }
+      wait3.w = w; keep('gs', w.id); cards(w); send();
+    };
+    $('waitYes').addEventListener('click', function () { yes(list[0]); });
+    [0, 1, 2, 3].forEach(function (k) { $('wy' + k).addEventListener('click', function () { yes(list[k]); }); });
+    $('waitRetry').addEventListener('click', send);
+    $('waitNo').addEventListener('click', function () { if (wait3.w || wait3.over || finished) return; keep('gn', '1'); tell('', ''); if (K === 'm' || saving) note(ASIDE); document.body.classList.remove('waiting'); ask(); });
+    // The signals of pb_wait.
+    wait3.signal = function (h) {
+      var k = -1, i;
+      for (i = 0; i < 6; i++) if (h === F.slice(i * 32, i * 32 + 32)) k = i;
+      if (k < 0) return false;
+      var w = wait3.w;
+      if (finished || !w) return true;
+      if (k < 3) { if (wait3.over) return true; wait3.ans = wait3.no; keep('gx', String(k + 1)); notSaved(k + 1); return true; }
+      clearTimeout(wait3.t); wait3.ans = wait3.no; wait3.busy = false;
+      if (k === 3) { window.paidLines = 'KHQR ' + w.text + '.'; keep('cl', window.paidLines); finish('paid'); return true; }
+      var left = money(w.left) + (toRiel(w.left) > 0 ? ' = ' + fmt(toRiel(w.left)) + RIEL + '. For the rest, tap PAID again.' : ', less than 100' + RIEL + '. Tell the accountant.');
+      window.partLines = w.text + ' is in Zoho. ' + (k === 4 && w.left ? 'Still to pay: ' + left : 'Tap PAID again: it shows what is still to pay.');
+      keep('gl', window.partLines); finish('part');
+      return true;
+    };
+    // The plain paid / part signal: another payment came on this sale. Before a Yes: as on the usual page. After it: wait for the Yes's own answer.
+    wait3.plain = function () {
+      if (finished || !wait3.w) return false;
+      wait3.other = true;
+      return true;
+    };
+    // Shows the question (true), or nothing when No was tapped or a QR was shown on this page already (false).
+    wait3.open = function () {
+      var gs = p.get('gs') || '', gx = Number(p.get('gx') || 0);
+      if (finished) return true;
+      if (!gs && (p.get('gn') === '1' || p.get('q') === '1')) { if (K === 'm' || saving) note(ASIDE); return false; }
+      $('waitDue').textContent = 'To pay: ' + money(dueUsd) + ' = ' + fmt(fullRiel) + RIEL;
+      clearInterval(timer);
+      document.body.classList.remove('asking'); document.body.classList.remove('cashing'); document.body.classList.add('waiting');
+      wait3.w = list.filter(function (w) { return w.id === gs; })[0] || null;
+      cards(wait3.w);
+      if (wait3.w) { // a reload after Yes: the signals of this tap come again through the mailbox; none in 20 seconds = Try again
+        if (gx >= 1 && gx <= 3) notSaved(gx);
+        else { wait3.busy = true; tell('Saving ' + wait3.w.text + ' on ' + sale + ' ...', ''); var no = ++wait3.no; wait3.t = setTimeout(function () { miss(no, 'Zoho did not confirm yet. Tap Try again: ' + SAFE); }, 20000); }
+      }
+      return true;
+    };
+    })();
+    window.waitSignal = wait3 ? wait3.signal : null;
+    window.waitPlain = wait3 ? wait3.plain : null;
     $('cashBack').addEventListener('click', ask);
-    if (!(cash2 && cash2.restore())) { if (p.get('s') === '1') { deadline = 0; draw(); } else ask(); }
+    if (!(cash2 && cash2.restore())) { if (p.get('s') === '1') { deadline = 0; draw(); } else if (!(wait3 && wait3.open())) ask(); }
   } else {
     show('KHR', { r: fullRiel, u: null, ur: null, part: false });
   }
