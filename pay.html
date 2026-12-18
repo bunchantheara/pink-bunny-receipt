@@ -55,21 +55,68 @@
   .ok .sub { font-size: 17px; color: #555; margin-top: 10px; min-height: 24px; }
   .partdone .ok .tick { background: #d97706; }
   .partdone .ok .word { color: #b45309; }
+  .cashbtn { display: block; width: 100%; margin-top: 10px; padding: 10px 6px; font-family: inherit; background: #15803d; }
+  .cashbtn span { display: block; font-size: 16px; line-height: 20px; }
+  .cashbtn b { display: block; font-size: 26px; line-height: 32px; }
+  .noCash .cashbtn { display: none; }
+  .later { font-size: 15px; line-height: 20px; color: #92400e; margin: -4px 0 12px; }
+  .taken { background: #fee2e2; border: 2px solid #dc2626; color: #7f1d1d; border-radius: 10px; padding: 8px 10px; font-size: 16px; line-height: 22px; font-weight: 600; margin: 0 0 12px; text-align: left; }
+  .cashv { display: none; width: min(92vw, 380px); margin-top: 6px; }
+  .cashing .cashv { display: block; }
+  .cashing .ask, .cashing .payview, .done .cashv { display: none; }
+  .cashing .wrap { justify-content: flex-start; padding-top: 12px; }
+  .cashv .due { font-size: 18px; color: #333; margin: 6px 0 10px; }
+  .cashv .lbl { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+  .cashv .ins { display: flex; gap: 8px; }
+  .cashv .in { flex: 1; display: flex; border: 2px solid #9ca3af; border-radius: 10px; overflow: hidden; }
+  .cashv .in span { width: 38px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; font-weight: 700; }
+  .cashv .in input { flex: 1; min-width: 0; border: 0; font-size: 24px; text-align: right; padding: 8px 10px; font-family: inherit; }
+  .cashv .msg { color: #b91c1c; font-size: 15px; min-height: 20px; margin: 6px 0 2px; }
+  .cashv .res { background: #f3f4f6; border-radius: 10px; padding: 6px 12px; text-align: left; font-size: 18px; line-height: 28px; }
+  .cashv .res div { display: flex; justify-content: space-between; gap: 8px; }
+  .cashv .give { margin-top: 10px; border-radius: 10px; background: #fef3c7; border: 2px solid #f59e0b; padding: 8px; font-size: 18px; }
+  .cashv .give b { display: block; font-size: 30px; line-height: 38px; }
+  .cashv .give small { display: block; font-size: 16px; color: #78350f; }
+  .cashv .restq { margin-top: 12px; }
+  .cashv .restq .t { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .cashv .alt { background: #fff; border: 2px solid; }
+  .cashv .alt.khr { color: #e11d48; }
+  .cashv .alt.usd { color: #1d4ed8; }
+  .cashv .note { margin-top: 10px; font-size: 15px; line-height: 21px; color: #374151; background: #fff7ed; border-radius: 10px; padding: 8px 10px; text-align: left; }
+  .cashv .rule { margin-top: 8px; font-size: 15px; color: #991b1b; font-weight: 600; }
+  .cashv .back { background: none; color: #555; font-size: 16px; text-decoration: underline; padding: 6px; margin-top: 6px; }
+  .cashv .save { display: block; width: 100%; margin-top: 10px; background: #15803d; font-family: inherit; font-size: 22px; font-weight: 600; }
+  .cline { width: min(92vw, 380px); }
+  .done .cline { display: none; }
+  .cstat { margin-top: 8px; border-radius: 10px; padding: 8px 10px; font-size: 16px; line-height: 22px; text-align: left; background: #e0f2fe; color: #075985; font-weight: 600; }
+  .cstat.retry { background: #fef3c7; color: #78350f; }
+  .cstat.stop { background: #fee2e2; color: #7f1d1d; border: 2px solid #dc2626; }
+  .retrybtn { display: block; width: 100%; margin-top: 8px; background: #b45309; font-family: inherit; font-size: 19px; }
+  .cashlock #askQ, .cashlock #cashLater, .cashlock #ask > .two, .cashlock #cashGo, .cashlock #partBox, .cashlock #change, .cashlock #cur, .cashlock #again, .cashlock .hint { display: none !important; }
+  .cban { margin: 8px 0 2px; background: #dcfce7; border: 2px solid #16a34a; color: #14532d; border-radius: 10px; padding: 7px 10px; font-size: 17px; font-weight: 600; }
+  .cashpaid .ok .sub { font-size: 19px; line-height: 26px; color: #7f1d1d; font-weight: 600; }
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap">
   <div class="shop">PINK BUNNY</div>
   <div class="sale" id="sale"></div>
+  <div class="cline" id="cashLine">
+    <div class="cstat" id="cashStatus" style="display:none"></div>
+    <button class="retrybtn" id="cashRetry" style="display:none">Try again</button>
+  </div>
   <div class="ask" id="ask">
     <div class="due" id="due"></div>
-    <div class="q">Ask the customer: riel or dollars?</div>
+    <div class="taken" id="takenAsk" style="display:none"></div>
+    <div class="q" id="askQ">Ask the customer: KHQR or cash?</div>
+    <div class="later" id="cashLater" style="display:none">Cash: only if the customer did not scan. Then close this page and tap PAID again.</div>
     <div class="two">
-      <button class="khr" id="all"><span id="allKhrWord">All in riel</span><b id="allRiel"></b></button>
-      <button class="usd" id="allUsd"><span id="allUsdWord">All in dollars</span><b id="allDollar"></b></button>
+      <button class="khr" id="all"><span id="allKhrWord">KHQR in riel</span><b id="allRiel"></b></button>
+      <button class="usd" id="allUsd"><span id="allUsdWord">KHQR in dollars</span><b id="allDollar"></b></button>
     </div>
+    <button class="cashbtn" id="cashGo"><span>Cash, or cash + KHQR</span><b>Cash</b></button>
     <div class="box" id="partBox">
-      <label for="partIn">Or only a part (type dollars)</label>
+      <label for="partIn">Or only a part by KHQR (type dollars)</label>
       <input id="partIn" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
       <div class="msg" id="msg"></div>
       <div class="two">
@@ -77,6 +124,23 @@
         <button class="alt usd" id="partGoUsd">Dollar QR</button>
       </div>
     </div>
+  </div>
+  <div class="cashv" id="cashv">
+    <div class="due" id="cashDue"></div>
+    <div class="taken" id="takenCash" style="display:none"></div>
+    <div class="lbl">Cash from the customer</div>
+    <div class="ins">
+      <label class="in"><span class="khr">៛</span><input id="cashKhr" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Riel"></label>
+      <label class="in"><span class="usd">$</span><input id="cashUsd" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Dollars"></label>
+    </div>
+    <div class="msg" id="cashMsg"></div>
+    <div class="res" id="cashRes" style="display:none"></div>
+    <div class="give" id="cashGive" style="display:none"></div>
+    <button class="save" id="cashSave" style="display:none">Save the cash</button>
+    <div class="restq" id="cashRest" style="display:none"><div class="t">The rest by KHQR</div><div class="two"><button class="alt khr" id="restKhr"></button><button class="alt usd" id="restUsd"></button></div></div>
+    <div class="note" id="cashNote" style="display:none"></div>
+    <div class="rule">Only cash in your hand. After a scan, wait for the SUNMI.</div>
+    <button class="back" id="cashBack">Back</button>
   </div>
   <div class="ok">
     <div class="tick">&#10003;</div>
@@ -86,6 +150,7 @@
   <div class="payview">
   <div class="part" id="part"></div>
   <div class="cur" id="cur" style="display:none"><button id="curKhr">៛ Riel</button><button id="curUsd">$ Dollar</button></div>
+  <div class="cban" id="cashBanner" style="display:none"></div>
   <div class="amount" id="amount"></div>
   <div class="qr"><img id="qr" alt="KHQR"><div class="over"><div>QR expired</div><div id="retap" style="display:none;padding:8px 20px">Close this page and tap PAID again in Zoho Books.</div><button id="again">New QR</button></div></div>
   <div class="hint">Scan with any bank app (KHQR)</div>
@@ -102,8 +167,11 @@
 // with t the page first asks: riel or dollars, and (without d) everything or a part (Zoho takes a smaller payment soon after PAID as a part of this sale);
 // one KHQR holds one currency, and the bank puts the money into the shop's account of that currency: riel -> PB (KH), dollars -> PB (USD);
 // the part after # never leaves the browser.
-// The page adds &x=<when its 15 minutes end> and, after a part QR, &s=1 to its own address, so a reload never restarts the 15 minutes
+// The page adds &x=<when its 15 minutes end>, &q=1 once a QR was shown (Cash then stays hidden), &k=<the cash> and &kd=<what the SUNMI
+// will call STILL DUE> after a KHQR for the rest of a cash sale, and, after a part QR, &s=1 to its own address, so a reload never restarts the 15 minutes
 // and never offers the old balance again (for the next part the cashier taps PAID again, which brings the new balance).
+// Part 2: PAID v2 adds w (the pb_cash address), i, o, u, z, e and h; then the Cash screen saves the cash in Zoho (see "Cash, Part 2"
+// below), and the page keeps its own cash state in its address (cs, cd, cr, ct, cl, ke).
 // With &c=<check code> the page closes itself when Zoho has saved the payment: see "listen" below.
 // The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
 // and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
@@ -172,10 +240,18 @@ function sha256(t) {
     return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
   });
 }
+// The cash already taken for this sale before a KHQR for the rest: k = the cash, kd = what the SUNMI will call STILL DUE (that same cash).
+function cashTaken() {
+  var k = (p.get('k') || '').slice(0, 40), d = (p.get('kd') || '').slice(0, 12);
+  if (!k) { try { var m = JSON.parse(localStorage.getItem('pbcash')) || {}, v = m[sale]; if (v && v.at > Date.now() - 30 * 60000 && v.at <= Date.now() + 60000) { k = String(v.k || '').slice(0, 40); d = String(v.d || '').slice(0, 12); } } catch (e) {} }
+  return k ? { k: k, d: /^\d+(\.\d{1,2})?$/.test(d) ? d : '' } : null;
+}
 function finish(kind) {
   if (finished) return;
+  if (window.cashGuard && window.cashGuard(kind)) return; // Part 2: see "Cash, Part 2" below
   finished = true;
-  var part = kind === 'part', rest = part ? 'For the rest, tap PAID again in Zoho Books.' : '';
+  var part = kind === 'part', cn = part ? cashTaken() : null;
+  var rest = !part ? (window.paidLines || p.get('cl') || '').slice(0, 200) : cn ? 'Cash already taken: ' + cn.k + '.' + (cn.d ? ' The SUNMI says STILL DUE ' + cn.d + ' USD: that is this cash.' : '') + ' Do not take it again. Tell the accountant.' : 'For the rest, tap PAID again in Zoho Books.';
   clearInterval(timer);
   $('qr').removeAttribute('src');
   window.currentQR = null;
@@ -186,11 +262,12 @@ function finish(kind) {
   document.title = (part ? 'PART PAID' : 'PAID') + ' - ' + (sale || 'Pink Bunny');
   document.body.classList.add('done');
   if (part) document.body.classList.add('partdone'); // orange: not everything is paid
+  if (cn) { document.body.classList.add('cashpaid'); return; } // stays open: the cashier must read it, the SUNMI says STILL DUE
   setTimeout(function () {
     window.close();
     // Some phone browsers do not let a page close itself.
-    setTimeout(function () { $('okSub').textContent = (rest ? rest + ' ' : '') + 'You can close this page.'; }, 800);
-  }, part ? PART_MS : CLOSE_MS);
+    setTimeout(function () { $('okSub').textContent = (rest ? rest + (/[.!?]$/.test(rest) ? ' ' : '. ') : '') + 'You can close this page.'; }, 800);
+  }, part ? PART_MS : rest ? 6000 : CLOSE_MS);
 }
 function take(text) {
   var m = null;
@@ -200,6 +277,7 @@ function take(text) {
     h = h.slice(0, 32);
     if (h === check.slice(0, 32)) finish('paid');
     else if (h === check.slice(32)) finish('part');
+    else if (window.cashSignal) window.cashSignal(h);
   });
 }
 // Listens to the mailbox. It runs in a frame of its own without an address (sandbox), so the message service sees only the random
@@ -267,6 +345,7 @@ function giveWay() {
   if (finished || !(pages()[sale] > mine)) return;
   deadline = 0;
   document.body.classList.remove('asking');
+  document.body.classList.remove('cashing');
   draw();
   $('retap').textContent = 'A newer QR is open for this sale. Close this page.';
   window.close();
@@ -297,15 +376,24 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
   // Shows the QR in this currency. what = what is paid now: r = in riel, u = in dollars (null: the link does not say it, so riel only),
   // ur = the dollars Zoho records when it is paid in riel, part = not the whole balance.
   var what = null;
+  var noCash = function (afterQR) {
+    document.body.classList.add('noCash');
+    $('askQ').textContent = 'Ask the customer: riel or dollars?';
+    if (afterQR && !(isUsd(dNow) && Number(dNow) > 0)) $('cashLater').style.display = '';
+  };
   var show = function (currency, w) {
     what = w; cur = currency; riel = w.r; usd = w.u;
     var d = cur === 'USD';
-    $('part').textContent = w.part ? 'Part payment: ' + money(d ? w.u : w.ur) + ' of ' + money(dueUsd) : '';
+    $('part').textContent = w.rest ? 'The rest after the cash: ' + (d ? money(w.u) : fmt(w.r) + ' ៛') : w.part ? 'Part payment: ' + money(d ? w.u : w.ur) + ' of ' + money(dueUsd) : '';
+    if (w.rest && cash2) cash2.shown(currency);
     $('amount').textContent = d ? money(usd) : fmt(riel) + ' \u17DB';
     $('cur').style.display = usd === null ? 'none' : '';
     $('curKhr').className = d ? '' : 'on';
     $('curUsd').className = d ? 'on' : '';
     document.body.classList.remove('asking');
+    document.body.classList.remove('cashing');
+    noCash(true);
+    keep('q', '1');
     draw();
   };
   // The customer changes their mind: the same amount in the other currency. Zoho takes both, whichever is paid.
@@ -319,7 +407,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     $('allDollar').textContent = money(nowUsd);
     if (fixed) { $('allKhrWord').textContent = 'Riel'; $('allUsdWord').textContent = 'Dollar'; } // only the part that the sale fixes
     $('partBox').style.display = fixed ? 'none' : '';
-    var ask = function () { clearInterval(timer); $('partIn').value = ''; $('msg').textContent = ''; document.body.classList.add('asking'); };
+    var ask = function () { clearInterval(timer); $('partIn').value = ''; $('msg').textContent = ''; document.body.classList.remove('cashing'); document.body.classList.add('asking'); };
     $('all').addEventListener('click', function () { show('KHR', whole); });
     $('allUsd').addEventListener('click', function () { show('USD', whole); });
     $('partIn').addEventListener('input', function () { $('msg').textContent = ''; });
@@ -344,7 +432,328 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     $('partGoUsd').addEventListener('click', function () { goPart('USD'); });
     $('change').style.display = fixed ? 'none' : '';
     $('change').addEventListener('click', ask);
-    if (p.get('s') === '1') { deadline = 0; draw(); } else ask();
+    // --- Cash (Part 1): the page only counts. Nothing about cash goes to Zoho: the cashier tells the accountant, as before. ---
+    // Riel is typed in whole hundreds and dollars in whole notes, so every sum here is in whole riel ($1 = 4,100 riel), never rounded.
+    // Cash covers everything: the change. Otherwise: the rest, as a KHQR part, like "only a part"; the cash then stays due in Zoho
+    // until the accountant records it. The rest is counted so that cash + a riel QR is never more than the riel price above:
+    // the cash counts as riel / 4,100 rounded UP to the cent, the riel QR is rounded DOWN to 100 riel.
+    var cashText = '', cashRest = null, cashCover = false, cashChange = '', cash2 = null;
+    if (fixed) noCash(false);
+    else if (p.get('q') === '1') noCash(true);
+    var taken = cashTaken();
+    if (taken) {
+      var tw = 'Cash already taken for this sale: ' + taken.k + '.' + (taken.d && Math.abs(Number(taken.d) - dueUsd) < 0.005 ? ' The ' + money(dueUsd) + ' still due IS this cash. Do not take money again. Tell the accountant.' : ' Do not take it again.');
+      $('takenAsk').textContent = tw; $('takenAsk').style.display = '';
+      $('takenCash').textContent = tw; $('takenCash').style.display = '';
+    }
+    // Numbers only; a separator only between groups of three digits (12,300 or 12.300 or 12 300), so "12,300.00" is never read as 1,230,000.
+    var readRiel = function (v) { var t = String(v || '').trim(); if (t === '') return 0; if (/^\d{1,9}$/.test(t)) return Number(t); return /^\d{1,3}([,.\s\u00a0]\d{3}){1,2}$/.test(t) ? Number(t.replace(/\D/g, '')) : NaN; };
+    var readUsd = function (v) { var t = String(v || '').trim().replace(/^\$\s*/, '').replace(/\.0{1,2}$/, ''); if (t === '') return 0; if (/^\d{1,6}$/.test(t)) return Number(t); return /^\d{1,3}(,\d{3}){1,2}$/.test(t) ? Number(t.replace(/,/g, '')) : NaN; };
+    var hide = function (id) { $(id).style.display = 'none'; };
+    var usd2 = function (x) { return String(Math.round(x * 100) / 100); }; // the way the SUNMI writes it: 3, 3.01, 20.1
+    var cashCalc = function () {
+      var kr = readRiel($('cashKhr').value), ud = readUsd($('cashUsd').value), msg = '', c = 0;
+      cashRest = null; cashText = ''; cashCover = false; cashChange = '';
+      hide('cashRes'); hide('cashGive'); hide('cashRest'); hide('cashNote'); hide('cashSave');
+      if (isNaN(kr)) msg = 'Riel: type only the number, for example 12300.';
+      else if (kr % 100 !== 0) msg = 'Riel in hundreds, for example 12,300. Dollars go in the $ box.';
+      else if (isNaN(ud)) msg = 'Dollars: whole notes only, for example 20. Cents go in riel.';
+      else { c = kr + ud * 4100; if (c > fullRiel * 10 + 410000) msg = 'Too much. Check the numbers.'; }
+      $('cashMsg').textContent = msg;
+      if (msg || c === 0) return;
+      cashText = (ud ? '$' + fmt(ud) : '') + (ud && kr ? ' + ' : '') + (kr ? fmt(kr) + ' \u17DB' : '');
+      var res = '<div><span>Cash</span><span>' + cashText + '</span></div>';
+      if (c >= fullRiel) {
+        var ch = c - fullRiel, d = Math.floor(ch / 4100), r = ch - d * 4100, chText = d ? '$' + fmt(d) + (r ? ' + ' + fmt(r) + ' \u17DB' : '') : fmt(ch) + ' \u17DB';
+        if (ud && kr) res += '<div><span></span><span>= ' + fmt(c) + ' \u17DB</span></div>';
+        res += '<div><span>Still due</span><span>' + fmt(fullRiel) + ' \u17DB</span></div>';
+        $('cashGive').innerHTML = ch === 0 ? 'No change<b>Exactly right</b>' : 'Give back<b>' + chText + '</b>';
+        $('cashGive').style.display = '';
+        cashCover = true; cashChange = ch ? chText : '';
+        $('cashNote').textContent = 'The page only counts. Take the cash, give the change, print the receipt. Tell the accountant: ' + (sale ? sale + ' ' : '') + 'paid in cash, ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB. Took ' + cashText + (ch ? ', gave back ' + chText : '') + '.';
+        $('cashNote').style.display = '';
+      } else {
+        var credit = Math.ceil(c / 41 - 1e-9) / 100, rest = Math.round((dueUsd - credit) * 100) / 100, rr = toRiel(rest);
+        if (kr) res += '<div><span></span><span>= ' + money(credit) + '</span></div>';
+        res += '<div style="font-weight:700"><span>Rest</span><span>' + money(rest) + (rr >= 100 ? ' = ' + fmt(rr) + ' \u17DB' : '') + '</span></div>';
+        if (rr < 100 || !(rest > 0)) $('cashMsg').textContent = 'Ask for ' + fmt(fullRiel - c) + ' \u17DB more in cash and add it to the \u17DB box.';
+        else {
+          cashRest = { r: rr, u: rest };
+          $('restKhr').innerHTML = '<span>Riel QR</span><b>' + fmt(rr) + ' \u17DB</b>';
+          $('restUsd').innerHTML = '<span>Dollar QR</span><b>' + money(rest) + '</b>';
+          $('cashRest').style.display = '';
+          $('cashNote').textContent = 'After the scan the SUNMI says PART PAID and STILL DUE about ' + money(credit) + ': that is this cash. Do not take it again. Tell the accountant: ' + (sale ? sale + ', ' : '') + 'cash ' + cashText + '.';
+          $('cashNote').style.display = '';
+        }
+      }
+      // A hint, not a stop: a small riel number may be a dollar note typed in the wrong box.
+      if (!$('cashMsg').textContent && kr > 0 && kr < 1000) $('cashMsg').textContent = 'Is it dollars? Use the $ box.';
+      $('cashRes').innerHTML = res;
+      $('cashRes').style.display = '';
+      if (cash2) cash2.after();
+    };
+    var cashPart = function (currency) {
+      if (!cashRest) return;
+      var due = usd2(dueUsd - (currency === 'USD' ? cashRest.u : toUsd(cashRest.r)));
+      keep('s', '1');
+      keep('k', cashText);
+      keep('kd', due);
+      try { var m = JSON.parse(localStorage.getItem('pbcash')) || {}, x; for (x in m) if (!(m[x] && m[x].at > Date.now() - 30 * 60000)) delete m[x]; m[sale] = { k: cashText, d: due, at: Date.now() }; localStorage.setItem('pbcash', JSON.stringify(m)); } catch (e) {}
+      $('change').style.display = 'none';
+      $('next').style.display = '';
+      $('nextPart').textContent = 'Cash already taken: ' + cashText + '. After the scan the SUNMI says PART PAID, STILL DUE ' + due + ' USD: that is this cash. Do not take it again.';
+      show(currency, { r: cashRest.r, u: cashRest.u, ur: toUsd(cashRest.r), part: true });
+    };
+    $('cashGo').addEventListener('click', function () {
+      if (document.body.classList.contains('noCash')) return;
+      clearInterval(timer);
+      $('cashDue').textContent = 'Still due ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB';
+      document.body.classList.remove('asking');
+      document.body.classList.add('cashing');
+      cashCalc();
+      try { $('cashKhr').focus(); } catch (e) {}
+    });
+    ['cashKhr', 'cashUsd'].forEach(function (id) {
+      $(id).addEventListener('input', cashCalc);
+      // When the cashier leaves a box, its number gets its commas (12,300), so a zero too many is easy to see.
+      $(id).addEventListener('change', function () { var v = (id === 'cashKhr' ? readRiel : readUsd)($(id).value); if (v > 0) $(id).value = fmt(v); });
+      $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { try { $(id).blur(); } catch (x) {} } });
+    });
+    $('restKhr').addEventListener('click', function () { if (cash2) cash2.rest('KHR'); else cashPart('KHR'); });
+    $('restUsd').addEventListener('click', function () { if (cash2) cash2.rest('USD'); else cashPart('USD'); });
+    // --- Cash, Part 2 (v5): with w, i, o, u, z, e from PAID v2 the page saves the cash in Zoho (webhook pb_cash) and waits for Zoho's signal. ---
+    // One send at a time; the numbers are locked after the first send (to change them, tap PAID again). A send again is safe: Zoho keeps one
+    // cash payment per PAID tap. The answer comes only as a signal through the page's mailbox (no-cors: the page cannot read Zoho's reply).
+    // Every message shows in ONE line under the sale number, on every screen. The page never takes cash out of Zoho: cash that goes back to
+    // the customer goes through the accountant. The page keeps its own cash state in its address, so a reload shows the same:
+    // cs = <all|rest>.<kr>.<ud>.<KHR|USD> (sent), cd = 1 (Zoho saved it) or 2 (saved, and the sale is paid), cr = 1 (Zoho refused it),
+    // ct = 1 (Zoho saved it twice), cl = the PAID lines, ke = an end screen (<which>.<paid|part|->).
+    // A KHQR code that comes while a save waits for Zoho: the page holds ("Zoho is checking the cash. Keep it for now.") until Zoho's answer
+    // says where the cash is. The change of a cash-only sale is given when the page shows PAID, never before.
+    (function () { // its own scope: page-wide names here would be the browser's own (window.status takes text only)
+    var W = p.get('w') || '', I = p.get('i') || '', O = p.get('o') || '', U = p.get('u') || '', Z = p.get('z') || '', E = p.get('e') || '', H = p.get('h') || '';
+    // Part 2 only where Zoho's answer can come (the mailbox; or a page that is PAID already), for a sale pb_cash takes (up to 300 USD), and
+    // not when this browser holds Part 1 cash for this sale (taken): that cash is not in Zoho, so Part 1 keeps counting it.
+    if (fixed || taken || !check || !(frame || finished) || !(dueUsd <= 300) || !/^PB-[A-Z0-9-]{1,20}$/.test(sale) || !/^https:\/\/www\.zohoapis\.com\/books\/v3\/settings\/incomingwebhooks\/[^?#\s]+\?[^#\s]+$/.test(W) || !/^[0-9A-Za-z-]{1,40}$/.test(I) || !/^\d{10,15}$/.test(O) || !/^[A-Za-z0-9 .-]{1,30}$/.test(U) || !/^[0-9a-f]{32}$/.test(Z) || !/^[0-9a-f]{160}$/.test(E)) return;
+    cash2 = { no: 0, ans: 0, busy: false, waitT: null, tries: 0, asked: '', sent: false, saved: false, refused: false, twin: false, mode: '', kr: 0, ud: 0, cur: 'KHR', text: '', lines: '', restAmt: null, hold: null };
+    var hIn = /^\d{1,6}(\.\d{1,2})?$/.test(H) ? Number(H) : 0;
+    var notes = function (kr, ud) { return (ud ? '$' + fmt(ud) : '') + (ud && kr ? ' + ' : '') + (kr ? fmt(kr) + ' ៛' : ''); };
+    var cents = function (kr, ud) { return Math.ceil((kr + ud * 4100) / 41 - 1e-9); }; // riel / 4,100 rounded up to the cent, as pb_cash
+    var late = function () { return !(mine > Date.now() + 1000); }; // the page's own 15 minutes are over: pb_cash would refuse
+    var OLD = 'This page is older than 15 minutes. Close it and tap PAID again.';
+    var STOP_SAVE = 'Zoho did not take this cash. Nothing is saved. Close this page and tap PAID again. Still not? Tell the accountant.';
+    var NOT_FULL = 'Zoho saved the cash, but the sale is not fully paid. Close this page and tap PAID again to see what is still due.';
+    var DUE = ' Close this page and tap PAID again: it shows what is still due.';
+    // Two cash payments of one tap stay in Zoho: the sale's balance there is too low until the accountant deletes one, so no PAID again.
+    var TWIN = 'Zoho saved this cash twice. Keep the cash and tell the accountant now. Do not tap PAID again for this sale until the accountant has fixed it.';
+    var SAFE = 'it is safe, nothing is saved twice.';
+    var tell = function (text, kind) { // kind: '' = blue (working), 'retry' = yellow with Try again, 'stop' = red. Never green.
+      $('cashStatus').textContent = text; $('cashStatus').className = 'cstat' + (kind ? ' ' + kind : ''); $('cashStatus').style.display = text ? '' : 'none';
+      $('cashRetry').style.display = kind === 'retry' ? '' : 'none';
+    };
+    var lock = function () { $('cashKhr').disabled = true; $('cashUsd').disabled = true; hide('cashBack'); hide('cashSave'); hide('cashRest'); };
+    var lateText = function () { return 'Zoho did not confirm. ' + OLD + ' The new page shows what Zoho has.'; };
+    // Waits 20 s for Zoho's signal for this send; then Try again (safe: Zoho keeps one cash payment per PAID tap).
+    var wait = function (no, ctl) {
+      clearTimeout(cash2.waitT);
+      cash2.waitT = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } miss(no, 'Zoho did not confirm yet. Tap Try again: ' + SAFE); }, 20000);
+    };
+    var miss = function (no, text) {
+      if (no !== cash2.no || cash2.ans === no) return; // answered meanwhile, or an older send
+      clearTimeout(cash2.waitT); cash2.busy = false; cash2.tries++;
+      if (finished) return;
+      if (cash2.hold) { if (cash2.hold.tries < 1 && !late()) { cash2.hold.tries++; send(); } else holdEnd(); return; } // once more, then without Zoho
+      if (late()) tell(lateText(), 'stop');
+      else tell(text + (cash2.tries >= 2 ? ' Still nothing? Close this page and tap PAID again.' : ''), 'retry');
+    };
+    var answered = function () { cash2.ans = cash2.no; clearTimeout(cash2.waitT); cash2.busy = false; cash2.tries = 0; };
+    var send = function () {
+      if (cash2.busy || finished) return;
+      if (late()) { if (cash2.hold) holdEnd(); else tell(cash2.asked ? lateText() : OLD, 'stop'); return; }
+      var no = ++cash2.no, ctl = window.AbortController ? new AbortController() : null;
+      cash2.busy = true; cash2.asked = 'save';
+      tell('Saving the cash ' + cash2.text + ' in Zoho ...', '');
+      var q = '&a=save&i=' + encodeURIComponent(I) + '&o=' + O + '&u=' + encodeURIComponent(U) + '&z=' + Z + '&n=' + encodeURIComponent(sale) + '&t=' + dueUsd.toFixed(2) + '&kr=' + cash2.kr + '&ud=' + cash2.ud;
+      wait(no, ctl);
+      var net = function () { if (!(ctl && ctl.signal.aborted)) miss(no, 'No internet. Check the internet, then tap Try again: ' + SAFE); };
+      try {
+        var o = { method: 'POST', mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
+        if (ctl) o.signal = ctl.signal;
+        fetch(W + q, o).then(function () {}, net);
+      } catch (e) { net(); }
+    };
+    // After a reload: Zoho's answer may still come (the mailbox brings all signals of this tap again); else Try again after 20 s.
+    var waitAgain = function (text) { tell(text, ''); cash2.busy = true; wait(++cash2.no, null); };
+    $('cashRetry').addEventListener('click', function () { if (cash2.asked && !cash2.busy) send(); });
+    // The yellow change box of a cash-only sale: the change is given when the page shows PAID, never before.
+    var giveLater = function () { var g = $('cashGive'); if (g.innerHTML.indexOf('Give back<b>') === 0) g.innerHTML = 'After PAID, give back' + g.innerHTML.slice(9); };
+    cash2.after = function () { // the Cash screen counted again: Part 2 words only, never Part 1's "tell the accountant"
+      if (cash2.sent || cash2.twin || late()) {
+        hide('cashSave'); hide('cashRest');
+        if (cash2.sent && !cash2.twin && !cash2.refused) {
+          $('cashNote').textContent = cash2.mode === 'all' ? (cashChange ? 'When the page shows PAID, give the change (' + cashChange + ').' : 'No change.') : 'When Zoho has the cash, the QR for the rest shows.';
+          $('cashNote').style.display = '';
+        } else {
+          hide('cashNote'); if (cash2.refused || cash2.twin) hide('cashGive');
+          if (!cash2.sent && (cashCover || cashRest)) tell(late() ? OLD : 'This page takes no more cash. Close it and tap PAID again.', 'stop');
+        }
+        giveLater();
+        return;
+      }
+      if (cashCover) { $('cashSave').style.display = ''; $('cashNote').textContent = cashChange ? 'Tap Save the cash. When the page shows PAID, give the change (' + cashChange + ').' : 'No change. Tap Save the cash.'; }
+      else if (cashRest) $('cashNote').textContent = 'When you tap a QR, the page first saves the cash ' + cashText + ' in Zoho. Then the customer scans the QR for the rest: PAID.';
+      giveLater();
+    };
+    var start = function (mode, currency) {
+      if (cash2.sent || cash2.busy || cash2.twin || finished) return;
+      if (late()) { tell(OLD, 'stop'); hide('cashSave'); hide('cashRest'); hide('cashNote'); return; }
+      var kr = readRiel($('cashKhr').value), ud = readUsd($('cashUsd').value);
+      if (!(kr + ud > 0)) return;
+      cash2.mode = mode; cash2.kr = kr; cash2.ud = ud; cash2.cur = currency || 'KHR'; cash2.text = cashText; cash2.sent = true;
+      if (mode === 'rest') cash2.restAmt = { r: cashRest.r, u: cashRest.u };
+      cash2.lines = 'Cash ' + cashText + '.' + (mode === 'all' && cashChange ? ' Give the change: ' + cashChange + '.' : '');
+      keep('cs', mode + '.' + kr + '.' + ud + '.' + cash2.cur); keep('cl', cash2.lines); // a reload keeps the change line too
+      lock(); cash2.after(); send();
+    };
+    cash2.rest = function (currency) { if (cashRest) start('rest', currency); };
+    $('cashSave').addEventListener('click', function () { if (cashCover) start('all'); });
+    // The rest QR shows (or changes currency): the PAID lines, and a reload, name the currency the customer pays in.
+    cash2.shown = function (currency) {
+      var r = cash2.restAmt; if (!r) return; cash2.cur = currency;
+      cash2.lines = 'Cash ' + cash2.text + ' + KHQR ' + (currency === 'USD' ? money(r.u) : fmt(r.r) + ' ៛') + '.';
+      window.paidLines = cash2.lines; keep('cl', cash2.lines); keep('cs', cash2.mode + '.' + cash2.kr + '.' + cash2.ud + '.' + currency);
+    };
+    var banner = function () { $('cashBanner').textContent = '✓ Cash ' + cash2.text + ' is saved in Zoho'; $('cashBanner').style.display = ''; };
+    // The cash is saved: the QR for the rest. Zoho's balance is now exactly this rest, so the bank part records it as a whole payment.
+    var showRest = function () {
+      var r = cash2.restAmt;
+      keep('s', '1');
+      $('change').style.display = 'none';
+      $('next').style.display = '';
+      $('nextPart').textContent = 'The cash is in Zoho. This QR is only the rest. After the scan, the page and the SUNMI show PAID. The customer does not pay the rest? Give the cash back and tell the accountant. Do not tap PAID for this sale until the accountant has removed it.';
+      show(cash2.cur, { r: r.r, u: r.u, ur: r.u, part: true, rest: true });
+      banner();
+    };
+    var fromBefore = function () { return hIn > 0 ? ' Cash ' + money(hIn) + ' from before stays in Zoho: keep it.' : ''; };
+    // The orange end screens (they stay open: the cashier must read them). Built from the page's own state, so a reload shows the same.
+    var texts = function (id, kind) {
+      var w = kind === 'part' ? 'PART PAID by KHQR' : 'PAID by KHQR', d = kind === 'part' ? DUE : '', c = cash2.text;
+      if (id === 'guard') return [w, (hIn > 0 ? 'If you took cash on this page, give it back to the customer.' + fromBefore() : 'If you took cash, give it back to the customer.') + d];
+      if (id === 'not') return [w, 'The cash ' + c + ' is NOT in Zoho: give it back to the customer and tell the accountant: ' + sale + '.' + d];
+      if (id === 'twin') return [w, TWIN];
+      if (id === 'in') return [w, 'The cash ' + c + ' IS in Zoho: keep it.' + d];
+      if (id === 'inDue') return [w, 'The cash ' + c + ' IS in Zoho: keep it.' + DUE];
+      return [w, 'No answer from Zoho. Keep the cash for now. Tell the accountant: ' + sale + ', cash ' + c + ' and a KHQR at the same time.']; // noneSave
+    };
+    var screen = function (w, sub) { // the orange screen, no QR
+      clearInterval(timer); deadline = 0; $('qr').removeAttribute('src'); window.currentQR = null;
+      tell('', '');
+      $('okWord').textContent = w; $('okSub').textContent = sub; document.title = w + ' - ' + sale;
+      ['cashing', 'asking'].forEach(function (c) { document.body.classList.remove(c); });
+      ['done', 'partdone', 'cashpaid'].forEach(function (c) { document.body.classList.add(c); });
+    };
+    var end = function (id, kind) {
+      finished = true; cash2.hold = null; clearTimeout(cash2.waitT); if (frame) frame.remove();
+      var t = texts(id, kind); screen(t[0], t[1]); keep('ke', id + '.' + kind);
+    };
+    // A KHQR code while a save waits for Zoho: hold (no QR) until Zoho says where the cash is.
+    var hold = function (kind) {
+      cash2.hold = { kind: kind, tries: 0 };
+      screen(kind === 'part' ? 'PART PAID by KHQR' : 'PAID by KHQR', 'Zoho is checking the cash. Keep it for now.');
+      if (!cash2.busy) { if (late()) holdEnd(); else { cash2.hold.tries++; send(); } } // nothing on its way: ask Zoho now
+    };
+    var holdEnd = function () { var h = cash2.hold; if (h) end('noneSave', h.kind); }; // Zoho did not answer
+    var held = function (k) { // Zoho's answer while holding
+      var h = cash2.hold;
+      if (k === 'cashtwin') { answered(); cash2.twin = true; end('twin', h.kind); }
+      else if (k === 'cash' || k === 'cashpaid') { answered(); cash2.saved = true; end(k === 'cash' ? 'inDue' : 'in', h.kind); }
+      else if (k === 'cashstop') { answered(); cash2.refused = true; end('not', h.kind); }
+    };
+    // finish(kind) asks first when a KHQR code comes: true = Part 2 shows its own screen.
+    window.cashGuard = function (kind) {
+      if (cash2.hold) return true; // holding already: the same KHQR code again changes nothing
+      if (cash2.twin) { end('twin', kind); return true; }
+      if (cash2.saved) return false; // the cash is in Zoho: the KHQR paid the rest, the usual PAID
+      if (cash2.sent) { if (cash2.refused) end('not', kind); else hold(kind); return true; } // a save waits
+      if (!document.body.classList.contains('cashing')) return false;
+      end('guard', kind); return true; // cash typed on this page, not sent
+    };
+    var alarm = function (text) { // red, and no more money on this page; the ended QR says the same (never its own "tap PAID again")
+      document.body.classList.add('cashlock'); deadline = 0; draw(); window.currentQR = null;
+      ['cashBanner', 'next', 'cashNote', 'cashGive', 'part', 'amount'].forEach(hide);
+      $('retap').textContent = text; $('retap').style.display = ''; tell(text, 'stop');
+    };
+    var twinStop = function () { alarm(TWIN); };
+    window.cashSignal = function (h) {
+      var k = h === E.slice(0, 32) ? 'cash' : h === E.slice(32, 64) ? 'cashpaid' : h === E.slice(64, 96) ? 'cashback' : h === E.slice(96, 128) ? 'cashstop' : h === E.slice(128, 160) ? 'cashtwin' : '';
+      if (!k || finished) return;
+      if (cash2.hold) { held(k); return; }
+      if (k === 'cashtwin') { // two cash payments of this tap stay in Zoho (marked there for the accountant): no more money on this page
+        if (cash2.twin) return;
+        answered(); cash2.twin = true; keep('ct', '1'); twinStop(); return;
+      }
+      // pb_cash v5 never takes cash out: a take-out signal means someone else used this page's link.
+      if (k === 'cashback') { alarm('Zoho took cash OUT of this sale, but this page did not ask. Take no more money on this page. Tell the accountant now, then close this page and tap PAID again.'); return; }
+      if (k === 'cashstop') {
+        if (cash2.sent && !cash2.saved && !cash2.refused) { answered(); cash2.refused = true; keep('cr', '1'); hide('cashGive'); hide('cashNote'); tell(STOP_SAVE, 'stop'); }
+        return;
+      }
+      // cash or cashpaid: Zoho has a cash payment from this PAID tap. All earlier signals come again on every mailbox check and reload.
+      if (cash2.twin) return;
+      if (!cash2.sent) { tell('Zoho recorded CASH for this sale, but this page did not send it. Did you take cash? If not, tell the accountant now.', 'stop'); return; }
+      if (cash2.refused) { tell('Zoho saved this cash after all. Tell the accountant now: ' + sale + ', cash ' + cash2.text + '.', 'stop'); return; }
+      if (cash2.saved) return;
+      answered(); cash2.saved = true; keep('cd', k === 'cashpaid' ? '2' : '1');
+      if (k === 'cashpaid') { tell('', ''); window.paidLines = cash2.lines; keep('cl', cash2.lines); finish('paid'); return; }
+      if (cash2.mode === 'rest') { tell('', ''); showRest(); return; }
+      tell(NOT_FULL, 'stop');
+    };
+    // A reload (or the browser opening the page again) shows what this page had done. Returns true when it showed a screen.
+    cash2.restore = function () {
+      var cs = /^(all|rest)\.(\d{1,9})\.(\d{1,6})\.(KHR|USD)$/.exec(p.get('cs') || ''), cd = p.get('cd') || '';
+      var ke = /^(guard|not|twin|in|inDue|noneSave)\.(paid|part|-)$/.exec(p.get('ke') || '');
+      if (cs) {
+        cash2.sent = true; cash2.asked = 'save'; cash2.mode = cs[1]; cash2.kr = Number(cs[2]); cash2.ud = Number(cs[3]); cash2.cur = cs[4]; cash2.text = notes(cash2.kr, cash2.ud);
+        if (cash2.mode === 'rest') { var rest = Math.round((dueUsd - cents(cash2.kr, cash2.ud) / 100) * 100) / 100; cash2.restAmt = { r: toRiel(rest), u: rest }; }
+        cash2.lines = (p.get('cl') || 'Cash ' + cash2.text + '.').slice(0, 200);
+        cash2.saved = cd === '1' || cd === '2'; cash2.refused = p.get('cr') === '1';
+      }
+      cash2.twin = p.get('ct') === '1';
+      if (ke) { end(ke[1], ke[2]); return true; } // an end screen
+      if (finished) return true; // PAID already, shown above
+      if (!cs) return false; // nothing sent from this page: it starts as usual
+      if (cd === '2' && !cash2.twin) { window.paidLines = cash2.lines; finish('paid'); return true; }
+      if (cash2.saved && cash2.mode === 'rest') { // the rest QR, ended: a reload never shows a part QR again
+        deadline = 0; $('change').style.display = 'none'; $('next').style.display = '';
+        $('nextPart').textContent = 'The cash is in Zoho. For the rest, close this page and tap PAID again.';
+        show(cash2.cur, { r: cash2.restAmt.r, u: cash2.restAmt.u, ur: cash2.restAmt.u, part: true, rest: true }); banner();
+      } else { // the Cash screen with the numbers locked
+        $('cashKhr').value = cash2.kr ? fmt(cash2.kr) : ''; $('cashUsd').value = cash2.ud ? fmt(cash2.ud) : '';
+        clearInterval(timer); $('cashDue').textContent = 'Still due ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' ៛';
+        document.body.classList.remove('asking'); document.body.classList.add('cashing');
+        cashCalc(); lock();
+      }
+      if (cash2.twin) twinStop();
+      else if (cash2.refused) { hide('cashGive'); hide('cashNote'); tell(STOP_SAVE, 'stop'); }
+      else if (cash2.saved && cash2.mode === 'all') tell(NOT_FULL, 'stop');
+      else if (!cash2.saved) waitAgain('Saving the cash ' + cash2.text + ' in Zoho ...');
+      return true;
+    };
+    // Cash already in Zoho on this sale (from an earlier PAID tap): never the Part 1 words "IS this cash". It goes back only through the accountant.
+    if (hIn > 0) {
+      var tw = 'Cash ' + money(hIn) + ' is already in Zoho for this sale. The ' + money(dueUsd) + ' still due is the rest: take it by KHQR or more cash. Do not type that cash again. If that cash was given back, take no money: tell the accountant first.';
+      $('takenAsk').textContent = tw; $('takenAsk').style.display = '';
+      $('takenCash').textContent = tw; $('takenCash').style.display = '';
+    } else { hide('takenAsk'); hide('takenCash'); }
+    // At the end of the page's 15 minutes: no Save (pb_cash would refuse it), and a Try again still offered becomes the "too old" words.
+    if (mine > Date.now()) setTimeout(function () {
+      if (finished || cash2.hold) return;
+      if (!cash2.sent && document.body.classList.contains('cashing')) { hide('cashSave'); hide('cashRest'); hide('cashNote'); tell(OLD, 'stop'); }
+      else if (cash2.sent && !cash2.busy && $('cashStatus').className === 'cstat retry') tell(lateText(), 'stop');
+    }, mine - Date.now() + 1500);
+    })();
+    $('cashBack').addEventListener('click', ask);
+    if (!(cash2 && cash2.restore())) { if (p.get('s') === '1') { deadline = 0; draw(); } else ask(); }
   } else {
     show('KHR', { r: fullRiel, u: null, ur: null, part: false });
   }
