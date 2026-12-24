@@ -111,6 +111,24 @@
   .waitv .retrybtn { font-size: 19px; }
   .wnote { width: min(92vw, 380px); box-sizing: border-box; margin: 4px auto 10px; background: #fef3c7; border: 2px solid #d97706; border-radius: 10px; padding: 8px 10px; font-size: 16px; line-height: 22px; color: #7c2d12; font-weight: 600; }
   .waiting .wnote, .cashing .wnote, .done .wnote { display: none; }
+  .stockv { display: none; width: min(92vw, 380px); margin-top: 6px; }
+  .stocking .stockv { display: block; }
+  .stocking .ask, .stocking .payview, .stocking .cashv, .stocking .waitv, .done .stockv { display: none; }
+  .stockv .due { font-size: 18px; color: #333; margin: 6px 0 12px; }
+  .stockv .card { background: #fef2f2; border: 2px solid #dc2626; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .stockv .card b { display: block; font-size: 23px; line-height: 30px; color: #991b1b; margin-bottom: 6px; }
+  .stockv .row { font-size: 18px; line-height: 27px; color: #111827; }
+  .stockv .t { font-size: 18px; line-height: 25px; font-weight: 600; margin-bottom: 8px; }
+  .stockv .steps { font-size: 17px; line-height: 24px; text-align: left; background: #f3f4f6; border-radius: 10px; padding: 9px 12px; }
+  .stockv button { display: block; width: 100%; font-family: inherit; margin-top: 16px; background: #fff; border: 2px solid #6b7280; color: #374151; font-size: 18px; font-weight: 600; padding: 10px 6px; }
+  .stockv .tip { font-size: 15px; line-height: 21px; color: #4b5563; margin-top: 8px; }
+  .snote { display: none; width: min(92vw, 380px); box-sizing: border-box; margin: 4px auto 10px; background: #fee2e2; border: 2px solid #dc2626; border-radius: 10px; padding: 8px 10px; font-size: 16px; line-height: 22px; color: #7f1d1d; font-weight: 600; }
+  .asking .snote, .cashing .snote, .waiting .snote { display: block; }
+  .done .snote { display: none; }
+  .wst { display: none; }
+  .asking .wst, .stocking .wst { display: block; }
+  .done .wst { display: none; }
+  .sqr { width: min(92vw, 380px); box-sizing: border-box; margin: 2px auto 8px; font-size: 15px; line-height: 20px; color: #92400e; font-weight: 600; }
   .cashpaid .ok .sub { font-size: 19px; line-height: 26px; color: #7f1d1d; font-weight: 600; }
 </style>
 </head>
@@ -123,6 +141,23 @@
     <button class="retrybtn" id="cashRetry" style="display:none">Try again</button>
   </div>
   <div id="waitNoteBox" style="display:none"><div class="wnote" id="waitNote"></div></div>
+  <div id="stockNoteBox" style="display:none"><div class="snote" id="stockNote"></div></div>
+  <div class="stockv" id="stockv">
+    <div class="due" id="stockDue"></div>
+    <div class="card">
+      <b>Not enough stock in Zoho</b>
+      <div class="row" id="sr0"></div>
+      <div class="row" id="sr1"></div>
+      <div class="row" id="sr2"></div>
+      <div class="row" id="sr3"></div>
+      <div class="row" id="sr4"></div>
+      <div class="row" id="stockMore"></div>
+    </div>
+    <div class="t">Zoho cannot save a payment on this sale yet.</div>
+    <div class="steps">1. Ask the accountant to receive the goods in Zoho.<br>2. Close this page and tap PAID again.</div>
+    <button id="stockGo">Take the payment anyway</button>
+    <div class="tip">Only if the customer cannot wait. Then tell the accountant.</div>
+  </div>
   <div class="ask" id="ask">
     <div class="due" id="due"></div>
     <div class="taken" id="takenAsk" style="display:none"></div>
@@ -132,7 +167,7 @@
       <button class="khr" id="all"><span id="allKhrWord">KHQR in riel</span><b id="allRiel"></b></button>
       <button class="usd" id="allUsd"><span id="allUsdWord">KHQR in dollars</span><b id="allDollar"></b></button>
     </div>
-    <button class="cashbtn" id="cashGo"><span>Cash, or cash + KHQR</span><b>Cash</b></button>
+    <button class="cashbtn" id="cashGo"><span id="cashGoWord">Cash, or cash + KHQR</span><b>Cash</b></button>
     <div class="box" id="partBox">
       <label for="partIn">Or only a part by KHQR (type dollars)</label>
       <input id="partIn" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
@@ -181,6 +216,7 @@
     <div class="sub" id="okSub"></div>
   </div>
   <div class="payview">
+  <div class="sqr" id="stockQr" style="display:none">Staff: after the scan, wait for the SUNMI. Not PAID? Tell the accountant.</div>
   <div class="part" id="part"></div>
   <div class="cur" id="cur" style="display:none"><button id="curKhr">៛ Riel</button><button id="curUsd">$ Dollar</button></div>
   <div class="cban" id="cashBanner" style="display:none"></div>
@@ -207,6 +243,8 @@
 // below), and the page keeps its own cash state in its address (cs, cd, cr, ct, cl, ke).
 // PAID v3 adds y, v, f and g when money is waiting for its sale: then the page first asks "Is it for this sale?" (see "Waiting money" below);
 // it keeps that state as gs, gx, gn and gl; gk = a warning when money waits but the page cannot ask.
+// PAID v4 adds sk (and sm) when the sale needs more of an item than Zoho has in stock: then the page first says so (see "Stock" below); it keeps sn = 1
+// after "take the payment anyway". Without sk the page is the same as before.
 // With &c=<check code> the page closes itself when Zoho has saved the payment: see "listen" below.
 // The QR is the shop's own Sathapana KHQR with this exact amount inside (one-time QR, 15 minutes),
 // and the sale number in its "purpose of transaction" field (62-08), so a bank alert that shows it names the sale.
@@ -285,19 +323,20 @@ function finish(kind) {
   if (finished) return;
   if (window.cashGuard && window.cashGuard(kind)) return; // Part 2: see "Cash, Part 2" below
   finished = true;
-  var part = kind === 'part', cn = part ? cashTaken() : null;
-  var rest = !part ? (window.paidLines || p.get('cl') || '').slice(0, 200) : cn ? 'Cash already taken: ' + cn.k + '.' + (cn.d ? ' The SUNMI says STILL DUE ' + cn.d + ' USD: that is this cash.' : '') + ' Do not take it again. Tell the accountant.' : (window.partLines || p.get('gl') || 'For the rest, tap PAID again in Zoho Books.').slice(0, 200);
+  var part = kind === 'part', cn = part ? cashTaken() : null, back = !cn && (p.get('bk') === '1' || !!stock4 && document.body.classList.contains('cashing'));
+  var rest = back ? 'If you took cash, give it back to the customer. Tell the accountant.' + (part ? ' Close this page and tap PAID again: it shows what is still due.' : '') : !part ? (window.paidLines || p.get('cl') || '').slice(0, 200) : cn ? 'Cash already taken: ' + cn.k + '.' + (cn.d ? ' The SUNMI says STILL DUE ' + cn.d + ' USD: that is this cash.' : '') + ' Do not take it again. Tell the accountant.' : (window.partLines || p.get('gl') || 'For the rest, tap PAID again in Zoho Books.').slice(0, 200);
   clearInterval(timer);
   $('qr').removeAttribute('src');
   window.currentQR = null;
   if (frame) frame.remove();
   try { sessionStorage.setItem('pbdone', check + kind); } catch (e) {} // a reload shows this again, never the paid QR
-  $('okWord').textContent = part ? 'PART PAID' : 'PAID';
+  $('okWord').textContent = (part ? 'PART PAID' : 'PAID') + (back ? ' by KHQR' : '');
   $('okSub').textContent = rest;
   document.title = (part ? 'PART PAID' : 'PAID') + ' - ' + (sale || 'Pink Bunny');
   document.body.classList.add('done');
-  if (part) document.body.classList.add('partdone'); // orange: not everything is paid
-  if (cn) { document.body.classList.add('cashpaid'); return; } // stays open: the cashier must read it, the SUNMI says STILL DUE
+  if (back && p.get('bk') !== '1') keep('bk', '1');
+  if (part || back) document.body.classList.add('partdone'); // orange: not everything is paid
+  if (cn || back) { document.body.classList.add('cashpaid'); return; } // stays open: the cashier must read it, the SUNMI says STILL DUE
   setTimeout(function () {
     window.close();
     // Some phone browsers do not let a page close itself.
@@ -383,6 +422,7 @@ function giveWay() {
   document.body.classList.remove('asking');
   document.body.classList.remove('cashing');
   document.body.classList.remove('waiting');
+  document.body.classList.remove('stocking');
   draw();
   $('retap').textContent = 'A newer QR is open for this sale. Close this page.';
   window.close();
@@ -469,6 +509,51 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     $('partGoUsd').addEventListener('click', function () { goPart('USD'); });
     $('change').style.display = fixed ? 'none' : '';
     $('change').addEventListener('click', ask);
+    // --- Stock (24 Dec): a sale that needs more of an item than Zoho has in stock. Zoho refuses every payment on it, KHQR and cash, so the page says it
+    // before the customer pays. sk = <item>_<needs>_<has>|... (at most 5), sm = how many more. "Take the payment anyway" goes on to the usual page with
+    // a red note (on the QR, which the customer sees too, only a small line for the staff). The bank alert is tried for 3 minutes: when the goods come
+    // in meanwhile it is saved by itself, else the SUNMI warns and the accountant records it. Cash is only counted (Part 1), and only for everything:
+    // a KHQR for the rest beside cash that is not in Zoho could be saved on another sale. No part by KHQR either: Zoho would not save it, and the next
+    // page would ask for everything again. The goods received: PAID again gives a new link without sk.
+    var stock4 = null;
+    (function () {
+      var num = function (t) { return fmt(Math.round(Number(t) * 1000) / 1000); };
+      var list = (p.get('sk') || '').split('|').slice(0, 5).map(function (x) {
+        var m = /^([A-Za-z0-9 -]{1,24})_([0-9][0-9.E+]{0,15})_([0-9][0-9.E+]{0,15})$/.exec(x);
+        return m && isFinite(m[2]) && isFinite(m[3]) ? { no: m[1], text: m[1] + ': needs ' + num(m[2]) + ', has ' + num(m[3]) } : null;
+      }).filter(Boolean);
+      if (!list.length) return;
+      var more = /^\d{1,3}$/.test(p.get('sm') || '') ? Number(p.get('sm')) : 0;
+      var names = list.map(function (x) { return x.no; }).join(', ') + (more ? ' and ' + more + ' more' : '');
+      var note = function () {
+        $('stockNote').textContent = 'Not enough stock in Zoho: ' + names + '. Tell the accountant about this sale.';
+        $('stockNoteBox').style.display = ''; $('stockQr').style.display = '';
+        $('waitNote').className = 'wnote wst';
+        $('cashGoWord').textContent = 'Everything in cash';
+        $('partBox').style.display = 'none';
+        $('nextPart').textContent = '';
+        $('retap').textContent = 'Has the customer paid? Tell the accountant. Not yet? Close this page and tap PAID again.';
+      };
+      stock4 = {};
+      // Shows the warning (true), or only the note when "take the payment anyway" was tapped or a QR was shown on this page already (false).
+      stock4.open = function () {
+        if (finished) return true;
+        note();
+        if (p.get('sn') === '1' || p.get('q') === '1') return false;
+        $('stockDue').textContent = fixed ? $('due').textContent : 'To pay: ' + money(dueUsd) + ' = ' + fmt(fullRiel) + '\u00a0\u17db';
+        for (var k = 0; k < 5; k++) { $('sr' + k).textContent = list[k] ? list[k].text : ''; $('sr' + k).style.display = list[k] ? '' : 'none'; }
+        $('stockMore').textContent = more ? 'and ' + more + ' more' : ''; $('stockMore').style.display = more ? '' : 'none';
+        clearInterval(timer);
+        document.body.classList.add('stocking');
+        return true;
+      };
+      $('stockGo').addEventListener('click', function () {
+        if (finished || !document.body.classList.contains('stocking')) return;
+        keep('sn', '1');
+        document.body.classList.remove('stocking');
+        begin();
+      });
+    })();
     // --- Cash (Part 1): the page only counts. Nothing about cash goes to Zoho: the cashier tells the accountant, as before. ---
     // Riel is typed in whole hundreds and dollars in whole notes, so every sum here is in whole riel ($1 = 4,100 riel), never rounded.
     // Cash covers everything: the change. Otherwise: the rest, as a KHQR part, like "only a part"; the cash then stays due in Zoho
@@ -507,13 +592,15 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
         $('cashGive').innerHTML = ch === 0 ? 'No change<b>Exactly right</b>' : 'Give back<b>' + chText + '</b>';
         $('cashGive').style.display = '';
         cashCover = true; cashChange = ch ? chText : '';
-        $('cashNote').textContent = 'The page only counts. Take the cash, give the change, print the receipt. Tell the accountant: ' + (sale ? sale + ' ' : '') + 'paid in cash, ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB. Took ' + cashText + (ch ? ', gave back ' + chText : '') + '.';
+        if (stock4) keep('bk', '1'); // a KHQR that is saved from now on: orange, not a green PAID that closes by itself (also after Back or a reload)
+        $('cashNote').textContent = 'The page only counts. Take the cash, give the change, print the receipt. Tell the accountant: ' + (sale ? sale + ' ' : '') + 'paid in cash, ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB. Took ' + cashText + (ch ? ', gave back ' + chText : '') + '.' + (stock4 ? ' The accountant records it: do not take or type this cash again.' : '');
         $('cashNote').style.display = '';
       } else {
         var credit = Math.ceil(c / 41 - 1e-9) / 100, rest = Math.round((dueUsd - credit) * 100) / 100, rr = toRiel(rest);
         if (kr) res += '<div><span></span><span>= ' + money(credit) + '</span></div>';
         res += '<div style="font-weight:700"><span>Rest</span><span>' + money(rest) + (rr >= 100 ? ' = ' + fmt(rr) + ' \u17DB' : '') + '</span></div>';
         if (rr < 100 || !(rest > 0)) $('cashMsg').textContent = 'Ask for ' + fmt(fullRiel - c) + ' \u17DB more in cash and add it to the \u17DB box.';
+        else if (stock4) $('cashMsg').textContent = 'Not enough stock in Zoho: take everything in cash, or everything by KHQR. Already paid a part? Tell the accountant.';
         else {
           cashRest = { r: rr, u: rest };
           $('restKhr').innerHTML = '<span>Riel QR</span><b>' + fmt(rr) + ' \u17DB</b>';
@@ -801,7 +888,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     var Y = p.get('y') || '', I = p.get('i') || '', O = p.get('o') || '', V = p.get('v') || '', F = p.get('f') || '', G = p.get('g') || '', K = p.get('gk') || '';
     var note = function (t) { $('waitNote').textContent = t; $('waitNoteBox').style.display = t ? '' : 'none'; };
     var ASIDE = 'Money is waiting for its sale. If this customer has paid already, do not take money again. Tell the accountant.';
-    if (K === 'w') note(ASIDE);
+    if (K === 'w') note(stock4 && sale ? ASIDE.slice(0, -1) + ': ' + sale + '.' : ASIDE);
     if (K === 'r') note('The waiting list could not be read. If this customer has paid already, do not take money again. Tell the accountant.');
     if (fixed || !G || !check || !(frame || finished) || !/^PB-[A-Z0-9-]{1,20}$/.test(sale) || !/^https:\/\/www\.zohoapis\.com\/books\/v3\/settings\/incomingwebhooks\/[^?#\s]+\?[^#\s]+$/.test(Y) || !/^[0-9A-Za-z-]{1,40}$/.test(I) || !/^\d{10,15}$/.test(O) || !/^[A-Za-z0-9 .-]{1,30}$/.test(V) || !/^[0-9a-f]{192}$/.test(F)) { if (G) note(ASIDE); return; }
     var N = '\u00a0', RIEL = N + '\u17db', two = function (n) { return ('0' + n).slice(-2); };
@@ -919,7 +1006,8 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     window.waitSignal = wait3 ? wait3.signal : null;
     window.waitPlain = wait3 ? wait3.plain : null;
     $('cashBack').addEventListener('click', ask);
-    if (!(cash2 && cash2.restore())) { if (p.get('s') === '1') { deadline = 0; draw(); } else if (!(wait3 && wait3.open())) ask(); }
+    var begin = function () { if (!(wait3 && wait3.open())) ask(); };
+    if (!(cash2 && cash2.restore())) { if (p.get('s') === '1') { if (stock4) stock4.open(); deadline = 0; draw(); } else if (!(stock4 && stock4.open())) begin(); }
   } else {
     show('KHR', { r: fullRiel, u: null, ur: null, part: false });
   }
