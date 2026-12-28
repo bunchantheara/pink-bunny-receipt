@@ -86,6 +86,22 @@
   .cashv .rule { margin-top: 8px; font-size: 15px; color: #991b1b; font-weight: 600; }
   .cashv .back { background: none; color: #555; font-size: 16px; text-decoration: underline; padding: 6px; margin-top: 6px; }
   .cashv .save { display: block; width: 100%; margin-top: 10px; background: #15803d; font-family: inherit; font-size: 22px; font-weight: 600; }
+  /* The change, two ways (27 Dec 2026): the page suggests by drawer slot, or the cashier types the change that is really given. */
+  .cashv .give .gl { display: block; font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .cashv .give .sr { display: flex; gap: 4px; margin-top: 4px; }
+  .cashv .give .sr i { flex: 1; min-width: 0; font-style: normal; border: 2px solid #d1d5db; border-radius: 7px; background: #f9fafb; color: #9ca3af; padding: 3px 0 4px; line-height: 1.15; }
+  .cashv .give .sr i small { display: block; font-size: 13px; font-weight: 700; color: inherit; }
+  .cashv .give .sr i b { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .cashv .give .sr i.on { border-color: #15803d; background: #dcfce7; color: #14532d; }
+  .cashv .give .sr i.w3 { flex: 3.1; }
+  .cashv .give .sr i.w2 { flex: 2.05; }
+  .cashv .give.open { border-bottom: 0; border-radius: 10px 10px 0 0; padding-bottom: 2px; }
+  .cashv .gt { background: #fef3c7; border: 2px solid #f59e0b; border-top: 0; border-radius: 0 0 10px 10px; padding: 4px 8px 8px; }
+  .cashv .gt .gmsg { font-size: 17px; font-weight: 700; min-height: 22px; margin-top: 6px; color: #92400e; }
+  .cashv .gt .gmsg.gok { color: #15803d; } /* not "ok": that class is the PAID box */
+  .cashv .in input[readonly] { background: #f3f4f6; color: #6b7280; }
+  .cashv .save:disabled { background: #d1d5db; color: #6b7280; }
+  .cashv .gway { display: block; width: auto; background: none; color: #374151; font-size: 17px; text-decoration: underline; padding: 7px 14px; margin: 7px auto 0; font-family: inherit; }
   .cline { width: min(92vw, 380px); }
   .done .cline { display: none; }
   .cstat { margin-top: 8px; border-radius: 10px; padding: 8px 10px; font-size: 16px; line-height: 22px; text-align: left; background: #e0f2fe; color: #075985; font-weight: 600; }
@@ -203,7 +219,15 @@
     </div>
     <div class="msg" id="cashMsg"></div>
     <div class="res" id="cashRes" style="display:none"></div>
+    <button class="gway" id="giveOther" style="display:none">I give it another way</button>
     <div class="give" id="cashGive" style="display:none"></div>
+    <div class="gt" id="giveType" style="display:none">
+      <div class="ins">
+        <label class="in"><span class="khr">៛</span><input id="giveKhr" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Change in riel"></label>
+        <label class="in"><span class="usd">$</span><input id="giveUsd" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Change in dollars"></label>
+      </div>
+      <div class="gmsg" id="giveMsg"></div>
+    </div>
     <button class="save" id="cashSave" style="display:none">Save the cash</button>
     <div class="restq" id="cashRest" style="display:none"><div class="t">The rest by KHQR</div><div class="two"><button class="alt khr" id="restKhr"></button><button class="alt usd" id="restUsd"></button></div></div>
     <div class="note" id="cashNote" style="display:none"></div>
@@ -560,6 +584,13 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     // until the accountant records it. The rest is counted so that cash + a riel QR is never more than the riel price above:
     // the cash counts as riel / 4,100 rounded UP to the cent, the riel QR is rounded DOWN to 100 riel.
     var cashText = '', cashRest = null, cashCover = false, cashChange = '', cash2 = null;
+    // The change, two ways (27 Dec 2026). giveMode: 'sug' = the page suggests, 'type' = the cashier types what is really given,
+    // 'fix' = after Save, what this page sent to Zoho. giveU and giveR = the dollars and the riel of the change; giveOk = they are exactly the change.
+    var giveMode = 'sug', giveU = 0, giveR = 0, giveOk = true;
+    // giveAt = when the link changed the option. It moves the buttons under it, so for 0.6 s after that a second tap does nothing: no Save, no Back,
+    // no link. giveSure = when the link was tapped while a change is typed: a typed change never goes away by ONE tap (a finger that closes the
+    // keyboard or misses Save), the link then asks for a second tap (0.6 to 5 seconds after the last one).
+    var giveAt = 0, giveSure = 0, moved = function () { var d = Date.now() - giveAt; return d >= 0 && d < 600; };
     if (fixed) noCash(false);
     else if (p.get('q') === '1') noCash(true);
     var taken = cashTaken();
@@ -571,31 +602,79 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     // Numbers only; a separator only between groups of three digits (12,300 or 12.300 or 12 300), so "12,300.00" is never read as 1,230,000.
     var readRiel = function (v) { var t = String(v || '').trim(); if (t === '') return 0; if (/^\d{1,9}$/.test(t)) return Number(t); return /^\d{1,3}([,.\s\u00a0]\d{3}){1,2}$/.test(t) ? Number(t.replace(/\D/g, '')) : NaN; };
     var readUsd = function (v) { var t = String(v || '').trim().replace(/^\$\s*/, '').replace(/\.0{1,2}$/, ''); if (t === '') return 0; if (/^\d{1,6}$/.test(t)) return Number(t); return /^\d{1,3}(,\d{3}){1,2}$/.test(t) ? Number(t.replace(/,/g, '')) : NaN; };
-    var hide = function (id) { $(id).style.display = 'none'; };
+    // While the change is typed, the two boxes above (the customer's cash) take nothing: a number for the change can not land in them.
+    var giveShow = function (boxes, link) { $('giveType').style.display = boxes ? '' : 'none'; $('giveOther').style.display = link ? '' : 'none'; $('cashKhr').readOnly = boxes; $('cashUsd').readOnly = boxes; };
+    var hide = function (id) {
+      $(id).style.display = 'none';
+      if (id === 'cashGive') giveShow(false, false); // no yellow box: no boxes and no link
+      if (id === 'giveOther' && /^First tap/.test($('cashMsg').textContent)) $('cashMsg').textContent = ''; // no words about a link that is gone
+    };
+    // The change by drawer slot, in the owner's order (27 Dec 2026): 100 | 500 | 1K | 2K | 5K, under it USD | 10K. The page counts no paper money
+    // in the drawer: a slot is empty? The cashier taps "I give it another way".
+    var SLOTS = [[100, 500, 1000, 2000, 5000], ['$', 10000]], PAPER = [10000, 5000, 2000, 1000, 500, 100];
+    var slotMap = function (u, r) {
+      var n = { $: u }, left = r, i, k, x, q, h = '';
+      for (i = 0; i < PAPER.length; i++) { n[PAPER[i]] = Math.floor(left / PAPER[i]); left -= n[PAPER[i]] * PAPER[i]; }
+      if (left) return ''; // never: the change is in hundreds
+      for (i = 0; i < SLOTS.length; i++) {
+        h += '<div class="sr">';
+        for (k = 0; k < SLOTS[i].length; k++) {
+          x = SLOTS[i][k]; q = n[x];
+          h += '<i class="' + (q ? 'on' : 'no') + (x === '$' ? ' w3' : x === 10000 ? ' w2' : '') + '"><small>' + (x === '$' ? 'USD' : x >= 1000 ? x / 1000 + 'K' : x) + '</small><b>' + (q ? (x === '$' ? '$' : '') + fmt(q) : '\u2013') + '</b></i>';
+        }
+        h += '</div>';
+      }
+      return '<div class="sm">' + h + '</div>';
+    };
     var usd2 = function (x) { return String(Math.round(x * 100) / 100); }; // the way the SUNMI writes it: 3, 3.01, 20.1
     var cashCalc = function () {
       var kr = readRiel($('cashKhr').value), ud = readUsd($('cashUsd').value), msg = '', c = 0;
       cashRest = null; cashText = ''; cashCover = false; cashChange = '';
-      hide('cashRes'); hide('cashGive'); hide('cashRest'); hide('cashNote'); hide('cashSave');
+      hide('cashRes'); $('cashGive').style.display = 'none'; hide('cashRest'); hide('cashNote'); hide('cashSave'); // the boxes under the yellow box: giveShow below (never hidden and shown again while the cashier types in them)
       if (isNaN(kr)) msg = 'Riel: type only the number, for example 12300.';
       else if (kr % 100 !== 0) msg = 'Riel in hundreds, for example 12,300. Dollars go in the $ box.';
       else if (isNaN(ud)) msg = 'Dollars: whole notes only, for example 20. Cents go in riel.';
       else { c = kr + ud * 4100; if (c > fullRiel * 10 + 410000) msg = 'Too much. Check the numbers.'; }
       $('cashMsg').textContent = msg;
-      if (msg || c === 0) return;
+      if (msg || c === 0) { giveShow(false, false); return; }
       cashText = (ud ? '$' + fmt(ud) : '') + (ud && kr ? ' + ' : '') + (kr ? fmt(kr) + ' \u17DB' : '');
       var res = '<div><span>Cash</span><span>' + cashText + '</span></div>';
       if (c >= fullRiel) {
-        var ch = c - fullRiel, d = Math.floor(ch / 4100), r = ch - d * 4100, chText = d ? '$' + fmt(d) + (r ? ' + ' + fmt(r) + ' \u17DB' : '') : fmt(ch) + ' \u17DB';
+        // The change, two ways. The page suggests: riel given -> riel; dollars given -> whole dollars, then riel. Or the cashier types what is really given.
+        var ch = c - fullRiel, sU = ud > 0 ? Math.floor(ch / 4100) : 0, sR = ch - sU * 4100, gU = sU, gR = sR, gMsg = '', typing = giveMode === 'type' && ch > 0;
+        giveOk = true; giveSure = 0;
+        if (giveMode === 'fix' && giveU * 4100 + giveR === ch) { gU = giveU; gR = giveR; } // after Save, also after a reload: what this page sent to Zoho
+        else if (typing) {
+          var tr = readRiel($('giveKhr').value), tu = readUsd($('giveUsd').value), ts = 0;
+          giveOk = false;
+          if (isNaN(tr)) gMsg = 'Riel: type only the number, for example 3600.';
+          else if (tr % 100 !== 0) gMsg = 'Riel in hundreds, for example 3,600.';
+          else if (isNaN(tu)) gMsg = 'Dollars: whole notes only, for example 5.';
+          else if (tu >= 100 && tu * 4100 > ch * 2) gMsg = 'Is it riel? Use the \u17DB box.';
+          else {
+            ts = tr + tu * 4100;
+            if (ts === ch) { giveOk = true; gU = tu; gR = tr; gMsg = '\u2713 Right'; }
+            else if (ts === 0) gMsg = 'Type what you will give.';
+            else if (ts < ch) gMsg = 'Still ' + fmt(ch - ts) + ' \u17DB to give.';
+            else gMsg = fmt(ts - ch) + ' \u17DB too much.';
+          }
+        }
+        giveU = gU; giveR = gR;
+        var chAll = fmt(ch) + ' \u17DB', chText = (gU ? '$' + fmt(gU) : '') + (gU && gR ? ' + ' : '') + (gR ? fmt(gR) + ' \u17DB' : '');
         if (ud && kr) res += '<div><span></span><span>= ' + fmt(c) + ' \u17DB</span></div>';
         res += '<div><span>Still due</span><span>' + fmt(fullRiel) + ' \u17DB</span></div>';
-        $('cashGive').innerHTML = ch === 0 ? 'No change<b>Exactly right</b>' : 'Give back<b>' + chText + '</b>';
+        $('cashGive').innerHTML = ch === 0 ? 'No change<b>Exactly right</b>' : typing ? 'Give back<b>' + chAll + '</b><span class="gl">Type what you will give:</span>' : 'Give back<b>' + chText + '</b><span class="gl">Take from the drawer:</span>' + slotMap(gU, gR);
+        $('cashGive').className = typing ? 'give open' : 'give';
         $('cashGive').style.display = '';
-        cashCover = true; cashChange = ch ? chText : '';
+        $('giveMsg').textContent = gMsg; $('giveMsg').className = typing && giveOk ? 'gmsg gok' : 'gmsg';
+        $('giveOther').textContent = typing ? 'Use the suggestion' : 'I give it another way';
+        giveShow(typing, ch > 0 && giveMode !== 'fix');
+        cashCover = true; cashChange = ch && giveOk ? chText : '';
         if (stock4) keep('bk', '1'); // a KHQR that is saved from now on: orange, not a green PAID that closes by itself (also after Back or a reload)
-        $('cashNote').textContent = 'The page only counts. Take the cash, give the change, print the receipt. Tell the accountant: ' + (sale ? sale + ' ' : '') + 'paid in cash, ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB. Took ' + cashText + (ch ? ', gave back ' + chText : '') + '.' + (stock4 ? ' The accountant records it: do not take or type this cash again.' : '');
-        $('cashNote').style.display = '';
+        $('cashNote').textContent = 'The page only counts. Take the cash, give the change, print the receipt. Tell the accountant: ' + (sale ? sale + ' ' : '') + 'paid in cash, ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB. Took ' + cashText + (ch ? ', gave back ' + (giveOk ? chText : chAll) : '') + '.' + (stock4 ? ' The accountant records it: do not take or type this cash again.' : '');
+        $('cashNote').style.display = giveOk ? '' : 'none'; // no words for the accountant while the typed change is not right yet
       } else {
+        giveShow(false, false); // cash for a part: no change
         var credit = Math.ceil(c / 41 - 1e-9) / 100, rest = Math.round((dueUsd - credit) * 100) / 100, rr = toRiel(rest);
         if (kr) res += '<div><span></span><span>= ' + money(credit) + '</span></div>';
         res += '<div style="font-weight:700"><span>Rest</span><span>' + money(rest) + (rr >= 100 ? ' = ' + fmt(rr) + ' \u17DB' : '') + '</span></div>';
@@ -634,14 +713,36 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       $('cashDue').textContent = 'Still due ' + money(dueUsd) + ' = ' + fmt(fullRiel) + ' \u17DB';
       document.body.classList.remove('asking');
       document.body.classList.add('cashing');
+      if (giveMode === 'type' && !$('giveKhr').value && !$('giveUsd').value) giveMode = 'sug'; // nothing typed there: start with the suggestion
       cashCalc();
-      try { $('cashKhr').focus(); } catch (e) {}
+      if (!$('cashKhr').readOnly) { try { $('cashKhr').focus(); } catch (e) {} } // not while the change is typed: that box is closed then
     });
     ['cashKhr', 'cashUsd'].forEach(function (id) {
       $(id).addEventListener('input', cashCalc);
+      $(id).addEventListener('focus', function () { if ($(id).readOnly && !$(id).disabled && $('giveOther').style.display !== 'none') $('cashMsg').textContent = 'First tap Use the suggestion. Then change this number.'; }); // locked while the change is typed: say what to do
       // When the cashier leaves a box, its number gets its commas (12,300), so a zero too many is easy to see.
       $(id).addEventListener('change', function () { var v = (id === 'cashKhr' ? readRiel : readUsd)($(id).value); if (v > 0) $(id).value = fmt(v); });
       $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { try { $(id).blur(); } catch (x) {} } });
+    });
+    ['giveKhr', 'giveUsd'].forEach(function (id) {
+      $(id).addEventListener('input', cashCalc);
+      $(id).addEventListener('change', function () { var v = (id === 'giveKhr' ? readRiel : readUsd)($(id).value); if (v > 0) $(id).value = fmt(v); });
+      $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { try { $(id).blur(); } catch (x) {} } }); // "Done" closes the keyboard, as in the two boxes above
+    });
+    $('giveOther').addEventListener('click', function () {
+      if (giveMode === 'fix' || $('cashKhr').disabled || moved()) return; // sent to Zoho: nothing changes any more
+      var d = Date.now() - giveSure;
+      if (giveMode === 'type' && ($('giveKhr').value || $('giveUsd').value) && !(d >= 600 && d < 5000)) { // something is typed: this tap only asks
+        giveSure = Date.now(); // quick taps only ask again: the second tap counts 0.6 s after the last one
+        $('giveOther').textContent = 'Tap again to use the suggestion';
+        setTimeout(function () { if (giveSure && Date.now() - giveSure >= 4900) { giveSure = 0; $('giveOther').textContent = 'Use the suggestion'; } }, 5000);
+        return;
+      }
+      giveAt = Date.now();
+      giveMode = giveMode === 'type' ? 'sug' : 'type';
+      $('giveKhr').value = ''; $('giveUsd').value = ''; // always empty boxes: a change typed before never comes back by itself
+      cashCalc();
+      if (giveMode === 'type') { try { $('giveKhr').focus(); } catch (e) {} }
     });
     $('restKhr').addEventListener('click', function () { if (cash2) cash2.rest('KHR'); else cashPart('KHR'); });
     $('restUsd').addEventListener('click', function () { if (cash2) cash2.rest('USD'); else cashPart('USD'); });
@@ -659,7 +760,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     // Part 2 only where Zoho's answer can come (the mailbox; or a page that is PAID already), for a sale pb_cash takes (up to 300 USD), and
     // not when this browser holds Part 1 cash for this sale (taken): that cash is not in Zoho, so Part 1 keeps counting it.
     if (fixed || taken || !check || !(frame || finished) || !(dueUsd <= 300) || !/^PB-[A-Z0-9-]{1,20}$/.test(sale) || !/^https:\/\/www\.zohoapis\.com\/books\/v3\/settings\/incomingwebhooks\/[^?#\s]+\?[^#\s]+$/.test(W) || !/^[0-9A-Za-z-]{1,40}$/.test(I) || !/^\d{10,15}$/.test(O) || !/^[A-Za-z0-9 .-]{1,30}$/.test(U) || !/^[0-9a-f]{32}$/.test(Z) || !/^[0-9a-f]{160}$/.test(E)) return;
-    cash2 = { no: 0, ans: 0, busy: false, waitT: null, tries: 0, asked: '', sent: false, saved: false, refused: false, twin: false, mode: '', kr: 0, ud: 0, cur: 'KHR', text: '', lines: '', restAmt: null, hold: null };
+    cash2 = { no: 0, ans: 0, busy: false, waitT: null, tries: 0, asked: '', sent: false, saved: false, refused: false, twin: false, mode: '', kr: 0, ud: 0, gu: null, gr: null, cur: 'KHR', text: '', lines: '', restAmt: null, hold: null };
     var hIn = /^\d{1,6}(\.\d{1,2})?$/.test(H) ? Number(H) : 0;
     var notes = function (kr, ud) { return (ud ? '$' + fmt(ud) : '') + (ud && kr ? ' + ' : '') + (kr ? fmt(kr) + ' ៛' : ''); };
     var cents = function (kr, ud) { return Math.ceil((kr + ud * 4100) / 41 - 1e-9); }; // riel / 4,100 rounded up to the cent, as pb_cash
@@ -672,10 +773,12 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     var TWIN = 'Zoho saved this cash twice. Keep the cash and tell the accountant now. Do not tap PAID again for this sale until the accountant has fixed it.';
     var SAFE = 'it is safe, nothing is saved twice.';
     var tell = function (text, kind) { // kind: '' = blue (working), 'retry' = yellow with Try again, 'stop' = red. Never green.
+      var news = kind && $('cashStatus').textContent !== text;
       $('cashStatus').textContent = text; $('cashStatus').className = 'cstat' + (kind ? ' ' + kind : ''); $('cashStatus').style.display = text ? '' : 'none';
       $('cashRetry').style.display = kind === 'retry' ? '' : 'none';
+      if (news && window.scrollTo) window.scrollTo(0, 0); // the Cash screen is longer than before: a new yellow or red line is always in view
     };
-    var lock = function () { $('cashKhr').disabled = true; $('cashUsd').disabled = true; hide('cashBack'); hide('cashSave'); hide('cashRest'); };
+    var lock = function () { $('cashKhr').disabled = true; $('cashUsd').disabled = true; $('giveKhr').disabled = true; $('giveUsd').disabled = true; hide('cashBack'); hide('cashSave'); hide('cashRest'); hide('giveOther'); };
     var lateText = function () { return 'Zoho did not confirm. ' + OLD + ' The new page shows what Zoho has.'; };
     // Waits 20 s for Zoho's signal for this send; then Try again (safe: Zoho keeps one cash payment per PAID tap).
     var wait = function (no, ctl) {
@@ -697,7 +800,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       var no = ++cash2.no, ctl = window.AbortController ? new AbortController() : null;
       cash2.busy = true; cash2.asked = 'save';
       tell('Saving the cash ' + cash2.text + ' in Zoho ...', '');
-      var q = '&a=save&i=' + encodeURIComponent(I) + '&o=' + O + '&u=' + encodeURIComponent(U) + '&z=' + Z + '&n=' + encodeURIComponent(sale) + '&t=' + dueUsd.toFixed(2) + '&kr=' + cash2.kr + '&ud=' + cash2.ud;
+      var q = '&a=save&i=' + encodeURIComponent(I) + '&o=' + O + '&u=' + encodeURIComponent(U) + '&z=' + Z + '&n=' + encodeURIComponent(sale) + '&t=' + dueUsd.toFixed(2) + '&kr=' + cash2.kr + '&ud=' + cash2.ud + (cash2.mode === 'all' && cash2.gu !== null ? '&gu=' + cash2.gu + '&gr=' + cash2.gr : ''); // gu, gr: the change the cashier gives, dollars and riel
       wait(no, ctl);
       var net = function () { if (!(ctl && ctl.signal.aborted)) miss(no, 'No internet. Check the internet, then tap Try again: ' + SAFE); };
       try {
@@ -713,7 +816,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     var giveLater = function () { var g = $('cashGive'); if (g.innerHTML.indexOf('Give back<b>') === 0) g.innerHTML = 'After PAID, give back' + g.innerHTML.slice(9); };
     cash2.after = function () { // the Cash screen counted again: Part 2 words only, never Part 1's "tell the accountant"
       if (cash2.sent || cash2.twin || late()) {
-        hide('cashSave'); hide('cashRest');
+        hide('cashSave'); hide('cashRest'); hide('giveOther');
         if (cash2.sent && !cash2.twin && !cash2.refused) {
           $('cashNote').textContent = cash2.mode === 'all' ? (cashChange ? 'When the page shows PAID, give the change (' + cashChange + ').' : 'No change.') : 'When Zoho has the cash, the QR for the rest shows.';
           $('cashNote').style.display = '';
@@ -724,23 +827,30 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
         giveLater();
         return;
       }
-      if (cashCover) { $('cashSave').style.display = ''; $('cashNote').textContent = cashChange ? 'Tap Save the cash. When the page shows PAID, give the change (' + cashChange + ').' : 'No change. Tap Save the cash.'; }
+      if (cashCover) { // the change is still being typed: Save stays in its place, grey, so that nothing else comes under the finger
+        $('cashSave').style.display = ''; $('cashSave').disabled = !giveOk;
+        if (giveOk) $('cashNote').textContent = cashChange ? 'Tap Save the cash. When the page shows PAID, give the change (' + cashChange + ').' : 'No change. Tap Save the cash.';
+        else hide('cashNote');
+      }
       else if (cashRest) $('cashNote').textContent = 'When you tap a QR, the page first saves the cash ' + cashText + ' in Zoho. Then the customer scans the QR for the rest: PAID.';
       giveLater();
     };
     var start = function (mode, currency) {
       if (cash2.sent || cash2.busy || cash2.twin || finished) return;
-      if (late()) { tell(OLD, 'stop'); hide('cashSave'); hide('cashRest'); hide('cashNote'); return; }
+      if (late()) { tell(OLD, 'stop'); hide('cashSave'); hide('cashRest'); hide('cashNote'); hide('giveOther'); return; }
       var kr = readRiel($('cashKhr').value), ud = readUsd($('cashUsd').value);
       if (!(kr + ud > 0)) return;
-      cash2.mode = mode; cash2.kr = kr; cash2.ud = ud; cash2.cur = currency || 'KHR'; cash2.text = cashText; cash2.sent = true;
+      if (mode === 'all' && !(giveOk && giveU >= 0 && giveR >= 0 && giveU * 4100 + giveR === kr + ud * 4100 - fullRiel)) return; // the change must be exactly right
+      cash2.mode = mode; cash2.kr = kr; cash2.ud = ud; cash2.gu = mode === 'all' ? giveU : null; cash2.gr = mode === 'all' ? giveR : null; cash2.cur = currency || 'KHR'; cash2.text = cashText; cash2.sent = true;
       if (mode === 'rest') cash2.restAmt = { r: cashRest.r, u: cashRest.u };
       cash2.lines = 'Cash ' + cashText + '.' + (mode === 'all' && cashChange ? ' Give the change: ' + cashChange + '.' : '');
-      keep('cs', mode + '.' + kr + '.' + ud + '.' + cash2.cur); keep('cl', cash2.lines); // a reload keeps the change line too
+      keep('cs', mode + '.' + kr + '.' + ud + '.' + cash2.cur + (mode === 'all' ? '.' + cash2.gu + '.' + cash2.gr : '')); keep('cl', cash2.lines); // a reload keeps the change line too
+      if (mode === 'all') { giveMode = 'fix'; cashCalc(); } // from here on the yellow box shows the change that was sent, as after a reload
       lock(); cash2.after(); send();
+      if (window.scrollTo) window.scrollTo(0, 0); // the page is longer than before: "Saving", "Try again" and every other answer stand at the top
     };
     cash2.rest = function (currency) { if (cashRest) start('rest', currency); };
-    $('cashSave').addEventListener('click', function () { if (cashCover) start('all'); });
+    $('cashSave').addEventListener('click', function () { if (cashCover && giveOk && !moved()) start('all'); });
     // The rest QR shows (or changes currency): the PAID lines, and a reload, name the currency the customer pays in.
     cash2.shown = function (currency) {
       var r = cash2.restAmt; if (!r) return; cash2.cur = currency;
@@ -834,10 +944,12 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     };
     // A reload (or the browser opening the page again) shows what this page had done. Returns true when it showed a screen.
     cash2.restore = function () {
-      var cs = /^(all|rest)\.(\d{1,9})\.(\d{1,6})\.(KHR|USD)$/.exec(p.get('cs') || ''), cd = p.get('cd') || '';
+      var cs = /^(all|rest)\.(\d{1,9})\.(\d{1,6})\.(KHR|USD)(?:\.(\d{1,6})\.(\d{1,9}))?$/.exec(p.get('cs') || ''), cd = p.get('cd') || '';
       var ke = /^(guard|not|twin|in|inDue|noneSave)\.(paid|part|-)$/.exec(p.get('ke') || '');
       if (cs) {
         cash2.sent = true; cash2.asked = 'save'; cash2.mode = cs[1]; cash2.kr = Number(cs[2]); cash2.ud = Number(cs[3]); cash2.cur = cs[4]; cash2.text = notes(cash2.kr, cash2.ud);
+        if (cs[1] === 'all' && cs[5] !== undefined && Number(cs[5]) * 4100 + Number(cs[6]) === cash2.kr + cash2.ud * 4100 - fullRiel) { cash2.gu = Number(cs[5]); cash2.gr = Number(cs[6]); giveMode = 'fix'; giveU = cash2.gu; giveR = cash2.gr; } // the change this page sent
+        else if (cs[1] === 'all' && cash2.kr + cash2.ud * 4100 >= fullRiel) { giveMode = 'fix'; giveU = Math.floor((cash2.kr + cash2.ud * 4100 - fullRiel) / 4100); giveR = cash2.kr + cash2.ud * 4100 - fullRiel - giveU * 4100; } // sent by the page of before (no gu, gr): Zoho splits the change as before, whole dollars first
         if (cash2.mode === 'rest') { var rest = Math.round((dueUsd - cents(cash2.kr, cash2.ud) / 100) * 100) / 100; cash2.restAmt = { r: toRiel(rest), u: rest }; }
         cash2.lines = (p.get('cl') || 'Cash ' + cash2.text + '.').slice(0, 200);
         cash2.saved = cd === '1' || cd === '2'; cash2.refused = p.get('cr') === '1';
@@ -872,7 +984,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     // At the end of the page's 15 minutes: no Save (pb_cash would refuse it), and a Try again still offered becomes the "too old" words.
     if (mine > Date.now()) setTimeout(function () {
       if (finished || cash2.hold) return;
-      if (!cash2.sent && document.body.classList.contains('cashing')) { hide('cashSave'); hide('cashRest'); hide('cashNote'); tell(OLD, 'stop'); }
+      if (!cash2.sent && document.body.classList.contains('cashing')) { hide('cashSave'); hide('cashRest'); hide('cashNote'); hide('giveOther'); tell(OLD, 'stop'); }
       else if (cash2.sent && !cash2.busy && $('cashStatus').className === 'cstat retry') tell(lateText(), 'stop');
     }, mine - Date.now() + 1500);
     })();
@@ -1005,7 +1117,7 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
     })();
     window.waitSignal = wait3 ? wait3.signal : null;
     window.waitPlain = wait3 ? wait3.plain : null;
-    $('cashBack').addEventListener('click', ask);
+    $('cashBack').addEventListener('click', function () { if (!moved()) ask(); });
     var begin = function () { if (!(wait3 && wait3.open())) ask(); };
     if (!(cash2 && cash2.restore())) { if (p.get('s') === '1') { if (stock4) stock4.open(); deadline = 0; draw(); } else if (!(stock4 && stock4.open())) begin(); }
   } else {
