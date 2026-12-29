@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Count the drawer</title>
+<style>
+html, body { margin: 0; background: #fff; color: #111; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Khmer UI", "Leelawadee UI", sans-serif; -webkit-text-size-adjust: 100%; }
+* { box-sizing: border-box; }
+.wrap { max-width: 460px; margin: 0 auto; padding: 12px 10px 26px; text-align: center; }
+.shop { font-size: 14px; letter-spacing: .04em; color: #555; }
+h1 { font-size: 26px; line-height: 32px; margin: 0 0 6px; }
+.lead { font-size: 16px; line-height: 22px; color: #374151; margin: 0 0 10px; }
+.r { font-weight: 400; font-size: 1.15em; line-height: 1; }
+button { font-family: inherit; cursor: pointer; }
+.main { display: block; width: 100%; border: 0; border-radius: 12px; background: #15803d; color: #fff; font-size: 21px; font-weight: 600; line-height: 28px; padding: 14px 10px; margin-top: 12px; }
+.main:disabled { background: #9ca3af; }
+.grey { background: #1f2937; }
+.back { background: none; border: 0; color: #555; font-size: 17px; text-decoration: underline; padding: 11px 20px; margin-top: 4px; }
+/* start */
+.pre { background: #fff7ed; border: 2px solid #ea580c; border-radius: 12px; text-align: left; padding: 9px 14px; font-size: 18px; line-height: 28px; margin-top: 8px; }
+.pre b { color: #c2410c; margin-right: 8px; }
+.none { font-size: 16px; line-height: 23px; color: #374151; margin-top: 16px; }
+.far { margin-top: 18px; }
+.lbl { font-size: 18px; font-weight: 600; margin: 18px 0 2px; }
+.who { display: block; width: 100%; border: 2px solid #1d4ed8; background: #fff; color: #1d4ed8; border-radius: 12px; font-size: 21px; font-weight: 600; line-height: 28px; padding: 11px 10px 12px; margin-top: 10px; }
+.last { font-size: 15px; line-height: 21px; color: #555; margin-top: 18px; }
+.amb { background: #fff7ed; border: 2px solid #ea580c; border-radius: 12px; color: #7c2d12; font-size: 17px; line-height: 24px; padding: 9px 12px; margin-top: 8px; }
+/* the drawer, in the order of the real one */
+.dw { background: #111827; border-radius: 14px; padding: 7px; }
+.rw { display: flex; gap: 6px; } .rw + .rw { margin-top: 6px; }
+.s { flex: 1 1 0; min-width: 0; display: block; background: var(--k); border-radius: 8px; padding: 3px 3px 4px; }
+.s b { display: block; font-size: 18px; line-height: 26px; color: #111827; }
+.s input { display: block; width: 100%; height: 44px; border: 2px solid #fff; border-radius: 7px; background: #fff; font: inherit; font-size: 22px; font-weight: 600; text-align: center; padding: 0; color: #111; }
+.g { display: flex; gap: 0; background: var(--k); border-radius: 8px; min-width: 0; } .g3 { flex: 3 1 12px; } .g2 { flex: 2 1 6px; }
+.g .s { background: none; } .g .s + .s { padding-left: 0; }
+.s input:focus, .oth input:focus { outline: 3px solid #facc15; outline-offset: -2px; }
+.s.bad input, .oth .bad input { background: #fecaca; border-color: #dc2626; } .s.ask input { background: #ffedd5; border-color: #ea580c; }
+input:disabled { color: #6b7280 !important; background: #f3f4f6 !important; opacity: 1; -webkit-text-fill-color: #6b7280; }
+input::placeholder { color: #c4c8cf; font-weight: 400; }
+.oth { display: flex; align-items: center; gap: 7px; margin-top: 8px; background: #f3f4f6; border-radius: 10px; padding: 7px 8px; text-align: left; }
+.oth > div { flex: 1 1 86px; min-width: 0; font-size: 15px; line-height: 18px; font-weight: 600; } .oth small { display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: #4b5563; }
+.oth label { flex: 1 1 74px; min-width: 0; display: flex; border-radius: 8px; overflow: hidden; border: 2px solid #9ca3af; background: #fff; } .oth label.w { flex-grow: 1.25; }
+.oth label > span { flex: none; width: 24px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 17px; font-weight: 700; } .oth .khr > span { background: #e11d48; } .oth .usd > span { background: #1d4ed8; }
+.oth input { flex: 1; min-width: 0; width: 100%; height: 38px; border: 0; font: inherit; font-size: 19px; font-weight: 600; text-align: right; padding: 0 6px; }
+.oth label.bad { border-color: #dc2626; }
+.tot { display: flex; gap: 8px; margin-top: 8px; } .tot > div { flex: 1; background: #f3f4f6; border-radius: 10px; padding: 4px 4px 6px; } .tot small { display: block; font-size: 14px; line-height: 18px; color: #555; } .tot b { font-size: 22px; line-height: 28px; white-space: nowrap; }
+.msg { color: #b91c1c; font-size: 16px; line-height: 22px; font-weight: 600; margin-top: 8px; } .msg:empty { display: none; } .msg.q { color: #9a3412; }
+.off { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 10px; font-size: 16px; line-height: 22px; padding: 8px 10px; margin-top: 10px; }
+/* the answer */
+.tick { width: 120px; height: 120px; margin: 40px auto 12px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 76px; line-height: 118px; } .tick.a { background: #d97706; font-weight: 800; }
+.tick.s1 { width: 88px; height: 88px; font-size: 56px; line-height: 86px; margin: 18px auto 6px; } .sub.s2 { margin: 0 0 4px; }
+.word { font-size: 38px; line-height: 48px; font-weight: 700; color: #15803d; } .word.a { color: #b45309; }
+.sub { font-size: 19px; line-height: 28px; color: #374151; margin: 8px 0 22px; }
+.todo { text-align: left; background: #fff7ed; border: 2px solid #ea580c; border-radius: 12px; padding: 10px 14px; font-size: 18px; line-height: 26px; margin: 12px 0 6px; } .todo div + div { margin-top: 8px; border-top: 1px solid #fdba74; padding-top: 8px; }
+
+/* a very narrow phone, or a big page zoom: the words of "Other paper" stand above their two boxes */
+@media (max-width: 345px) { .oth { flex-wrap: wrap; } .oth > div { flex: 1 0 100%; } }
+@media (max-width: 300px) { .s input { font-size: 19px; } }
+</style></head>
+<body><div id="app"></div>
+<script>
+(function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.CountRules = make(); })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var RATE = 4100;       // riel for one dollar, the same as on the PAID page
+  var PAPERS = 999;      // more papers of one kind than this = the money was typed, not the number of papers
+  var MAXUSD = 5000;     // more "other dollars" than this = riel typed in the $ box (50,000 and 100,000 riel papers)
+  var TOP = ['r100', 'r500', 'r1000', 'r2000', 'r5000'], USD = ['d1', 'd5', 'd10'], BIG = ['r10000', 'r20000'], KEYS = TOP.concat(USD, BIG);
+
+  function isUsd(k) { return k.charAt(0) === 'd'; }
+  function val(k) { return Number(k.slice(1)); }
+  function label(k) { var v = val(k); return isUsd(k) ? '$' + v : v >= 1000 ? v / 1000 + 'K' : String(v); }
+  function clean(s) { s = String(s == null ? '' : s).replace(/[០-៩]/g, function (c) { return String(c.charCodeAt(0) - 0x17E0); }).replace(/\s/g, ''); return /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s; }
+  function whole(s, max) { s = clean(s); if (s === '') return 0; if (!/^\d{1,12}$/.test(s) || Number(s) > max) return NaN; return Number(s); }
+  function digits(s) { return /^\d+$/.test(clean(s)); }
+  function empty(s) { return clean(s) === ''; }
+
+  function fmt(n) { return Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function riel(n) { return (n < 0 ? '-' : '') + fmt(n) + ' ៛'; }
+  function cents(c) { var a = Math.abs(Math.round(c)); return (c < 0 && a ? '-' : '') + '$' + fmt(Math.floor(a / 100)) + (a % 100 ? '.' + ('0' + a % 100).slice(-2) : ''); }
+  function toCents(n) { return Math.round(Number(n) * 100); }
+  function dollars(n) { return cents(toCents(n)); }
+  function money(khr, usd) { return riel(khr) + ' + ' + dollars(usd); }
+  function diffText(dk, dc) { var a = []; if (dc) a.push(cents(Math.abs(dc)) + (dc < 0 ? ' less' : ' more')); if (dk) a.push(riel(Math.abs(dk)) + (dk < 0 ? ' less' : ' more')); return a.join(', '); }
+  function read(t) {
+    var o = { n: {}, or: 0, od: 0, khr: 0, usd: 0, bad: [], empty: [], any: false, err: '' }, i, k, n;
+    for (i = 0; i < KEYS.length; i++) {
+      k = KEYS[i]; n = whole(t[k], PAPERS);
+      if (empty(t[k])) o.empty.push(k); else o.any = true; // an empty place of the default list is asked for
+      if (isNaN(n)) { o.bad.push(k); n = 0; }
+      o.n[k] = n; if (isUsd(k)) o.usd += n * val(k); else o.khr += n * val(k);
+    }
+    n = whole(t.or, 1e8); if (!empty(t.or)) o.any = true; if (isNaN(n) || n % 100) o.bad.push('or'); else { o.or = n; o.khr += n; }
+    n = whole(t.od, MAXUSD); if (!empty(t.od)) o.any = true; if (isNaN(n)) o.bad.push('od'); else { o.od = n; o.usd += n; }
+    k = o.bad[0];
+    if (k === 'or') o.err = isNaN(whole(t.or, 1e8)) ? (digits(t.or) ? 'Other riel: the number is too big.' : 'Other riel: type only the number.') : 'Other riel must end with 00.';
+    else if (k === 'od') o.err = digits(t.od) ? 'Other dollars: too many. Is it riel?' : 'Other dollars: type only whole dollars.';
+    else if (k) o.err = digits(t[k]) ? 'Red box: type how many papers, not the money.' : 'Red box: type only the number of papers.';
+    else if (!o.any) o.err = 'Type the count first. Is the drawer empty? Type 0.';
+    return o;
+  }
+
+  return { TOP: TOP, USD: USD, BIG: BIG, KEYS: KEYS, isUsd: isUsd, val: val, label: label, fmt: fmt, riel: riel, dollars: dollars, read: read };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var C = window.CountRules, RELAY = 'ntfy.sh', KEEP = 'pb_count_link', LISTEN_MS = 90000, frame = null, open = null, waits = [], waitNo = '';
+  var HOOK = /^https:\/\/www\.zohoapis\.com\/books\/v3\/settings\/incomingwebhooks\/[^?#\s]+\?[^#\s]+$/;
+  var WORD = { same: 'The same', swap: 'Exchanged', old: 'Same difference', again: 'Count again', check: 'Not the same' };
+  function link(t) {
+    try {
+      var c = JSON.parse(atob(String(t).replace(/^#/, '').replace(/-/g, '+').replace(/_/g, '/')));
+      return HOOK.test(c.u) && /^[0-9A-Za-z]{32,64}$/.test(c.k) && Array.isArray(c.n) && c.n.length > 0 && c.n.length < 9 && c.n.every(function (x) { return /^[A-Za-z0-9.-][A-Za-z0-9 .-]{0,29}$/.test(x) && x === x.trim(); }) ? c : null;
+    } catch (e) { return null; }
+  }
+  var cfg = link(location.hash);
+  try { if (cfg) localStorage.setItem(KEEP, location.hash); else cfg = link(localStorage.getItem(KEEP)); } catch (e) { }
+  if (!cfg || !window.crypto || !crypto.subtle || !window.WebSocket || !window.AbortController) {
+    document.getElementById('app').innerHTML = '<div class="wrap"><div class="shop">PINK BUNNY</div><h1>Count the drawer</h1><div class="amb">' + (cfg ? 'This browser is too old for this page.' : 'Open this page from its icon on the SUNMI.') + '</div></div>';
+    return;                                                                                        // no countNames: page.js does not start
+  }
+  window.countNames = cfg.n;
+  window.addEventListener('hashchange', function () { if (link(location.hash)) location.reload(); });
+
+  function sha(t) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
+  function mailbox(host, box, until) {
+    var sock = null, wait = 2000, lastAsk = 0, refused = false;
+    function tell(t) { parent.postMessage(t, '*'); }
+    function over() { return Date.now() > until; }
+    function openLine() {
+      if (over()) return;
+      var ws, t;
+      try { ws = new WebSocket('wss://' + host + '/' + box + '/ws?since=all'); } catch (e) { return; }
+      sock = ws;
+      t = setTimeout(function () { ws.close(); }, 8000);
+      ws.onopen = function () { clearTimeout(t); wait = 2000; };
+      ws.onmessage = function (e) { tell(e.data); };
+      ws.onclose = function () { clearTimeout(t); if (!over()) { setTimeout(openLine, refused ? 60000 : wait); wait = Math.min(wait * 2, 15000); } };
+    }
+    function askNow() {
+      lastAsk = Date.now();
+      var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 8000);
+      fetch('https://' + host + '/' + box + '/json?poll=1&since=all', { signal: c.signal, cache: 'no-store', referrerPolicy: 'no-referrer' })
+        .then(function (r) { refused = r.status === 429; return r.ok ? r.text() : ''; })
+        .then(function (s) { s.split('\n').forEach(tell); })
+        .catch(function () { })
+        .then(function () { clearTimeout(t); });
+    }
+    openLine();
+    setInterval(function () {
+      if (over()) { if (sock) sock.close(); return; }
+      if (Date.now() - lastAsk > (refused ? 55000 : sock && sock.readyState === 1 ? 28000 : 5000)) askNow();
+    }, 10000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastAsk > 2000) askNow(); });
+  }
+  function shut() { if (frame) { frame.remove(); frame = null; } open = null; }
+  window.addEventListener('message', function (e) {
+    var m = null, w, ok;
+    if (!open || !frame || e.source !== frame.contentWindow) return;
+    try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (!m || m.event !== 'message') return;
+    for (w in open.sig) if (open.sig[w] === m.message) { ok = open.ok; shut(); ok(w); return; }
+  });
+  window.countSend = function (q) {
+    var words = Object.keys(WORD), c = C.KEYS.map(function (k) { return q.n[k]; }).concat(q.or, q.od).join('-'), me = cfg.k + '|' + q.id + '|';
+    shut();
+    if (waitNo !== q.id) { waits.forEach(function (c) { c.abort(); }); waits = []; waitNo = q.id; }
+    var stop = new AbortController(); waits.push(stop);
+    return Promise.all([sha([cfg.k, 'count', q.id, q.old || '', q.by, c].join('|')), sha(me + 'box')].concat(words.map(function (w) { return sha(me + WORD[w]); }))).then(function (h) {
+      return new Promise(function (ok, no) {
+        var sig = {}, mine = { ok: ok, sig: sig };
+        words.forEach(function (w, i) { sig[w] = h[i + 2]; });
+        shut(); open = mine;
+        frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.style.display = 'none';
+        frame.srcdoc = '<script>(' + mailbox + ')("' + RELAY + '","' + h[1] + '",' + (Date.now() + LISTEN_MS) + ')<\/script>';
+        document.body.appendChild(frame);
+        fetch(cfg.u + '&a=count&i=' + q.id + '&o=' + (q.old || '') + '&b=' + encodeURIComponent(q.by) + '&c=' + c + '&z=' + h[0].slice(0, 32), { method: 'POST', signal: stop.signal, mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+          .then(function () { }, function () { if (open === mine) { shut(); no(new Error('no internet')); } });
+      });
+    });
+  };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+  if (!window.countNames) return;                                                    // the live page without its icon's address: send.js has said so
+  var C = window.CountRules, app = document.getElementById('app'), KEEP = 'pb_count_now', LAST = 'pb_count_last';
+  var HOUR = 3600000, OLD = 600000, TRY = 120000, WORDS = ['same', 'old', 'swap', 'again', 'check'];
+  var COL = { r100: '#f8c9a0', r500: '#f4a9b0', r1000: '#b9c6f0', r2000: '#e8c3e6', r5000: '#c9b7e8', d1: '#b9dcb9', d5: '#b9dcb9', d10: '#b9dcb9', r10000: '#a9dfe6', r20000: '#a9dfe6' };
+  var st, turn = 0, askAt = 0, born = 0, first = 0, seen = Date.now();
+  function fresh() { return { view: 'start', by: '', t: {}, second: false, at: 0, got: 0, id: '', old: '', sent: 0, busy: false, fails: 0, msg: '', ask: false, kept: '' }; }
+  function get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function put(k, v) { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) { } }
+  function keep() { var i, some = st.second || st.id || st.old; for (i in st.t) if (st.t[i]) some = true; put(KEEP, some ? { by: st.by, t: st.t, second: st.second, at: st.at, id: st.id, old: st.old, sent: st.sent } : null); }
+
+  var K = '<span class="r">៛</span>';
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function m(s) { return esc(s).split('៛').join(K); }
+  function clock(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function day(ms) { var d = new Date(ms), n = new Date(); return d.toDateString() === n.toDateString() ? 'today' : d.getDate() + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]; }
+  function dis() { return st.busy || st.id ? ' disabled' : ''; }
+  function head(t) { return '<div class="shop">PINK BUNNY' + (st.view === 'count' ? ' · <b>' + esc(st.by) + '</b>' : '') + '</div><h1>' + t + '</h1>'; }
+  function button(act, text, cls) { return '<button type="button" class="' + (cls || 'main') + '" data-act="' + act + '"' + (st.busy ? ' disabled' : '') + '>' + text + '</button>'; }
+  function box(k) { return '<label class="s" data-s="' + k + '" style="--k:' + COL[k] + '"><b>' + C.label(k) + '</b><input data-n="' + k + '" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="9" placeholder="0" aria-label="How many papers of ' + (C.isUsd(k) ? C.val(k) + ' dollars' : C.fmt(C.val(k)) + ' riel') + '" value="' + esc(st.t[k] || '') + '"' + dis() + '></label>'; }
+  function other(k, cls, sign, word) { return '<label class="' + cls + '" data-s="' + k + '"><span>' + sign + '</span><input data-n="' + k + '" inputmode="numeric" autocomplete="off" enterkeyhint="' + (k === 'od' ? 'done' : 'next') + '" maxlength="12" placeholder="0" aria-label="Other paper money in ' + word + ', type the money" value="' + esc(st.t[k] || '') + '"' + dis() + '></label>'; }
+  function end(good, word, sub) { return '<div class="shop">PINK BUNNY</div><div class="tick' + (good ? '' : ' a') + '">' + (good ? '✓' : '!') + '</div><div class="word' + (good ? '' : ' a') + '">' + word + '</div><div class="sub">' + sub + '<br><b>Lock the drawer.</b></div>' + button('home', 'Done', 'main grey'); }
+
+  var views = {
+    start: function () {
+      var l = get(LAST), good = l && (l.res === 'same' || l.res === 'swap');
+      return head('Count the drawer') +
+        (st.second ? '<div class="amb"><b>The last count was not the same as Zoho.</b><br>Count one more time.</div>' : '<div class="pre"><div><b>1.</b>Is a customer waiting? Serve first.</div><div><b>2.</b>Is every cash sale PAID?</div></div>') +
+        '<div class="lbl">Who counts?</div>' + window.countNames.map(function (n, i) { return '<button type="button" class="who" data-act="who" data-i="' + i + '">' + esc(n) + '</button>'; }).join('') +
+        (st.second ? '' : '<div class="none">No cash sale today? No need to count.</div>') +
+        (l && l.at ? '<div class="last">Last count here: ' + day(l.at) + ' ' + clock(l.at) + ', ' + esc(l.by) + (good ? ' ✓' : l.res === 'again' ? ', not finished' : ', saved') + '</div>' : '');
+    },
+    count: function () {
+      return head(st.second ? 'Count again' : 'Count the drawer') +
+        '<div class="lead">' + (st.second ? 'These are the first numbers. <b>Correct the wrong ones.</b>' : st.kept ? '<b>Numbers from ' + st.kept + '.</b> Check them again.' : '<b>How many papers?</b> 3 papers of 5K: type 3') + '</div>' +
+        '<div class="dw"><div class="rw">' + C.TOP.map(box).join('') + '</div><div class="rw"><div class="g g3" style="--k:' + COL.d1 + '">' + C.USD.map(box).join('') + '</div><div class="g g2" style="--k:' + COL.r10000 + '">' + C.BIG.map(box).join('') + '</div></div></div>' +
+        '<div class="oth"><div>Other paper<small>type the money</small></div>' + other('or', 'khr w', K, 'riel') + other('od', 'usd', '$', 'dollars') + '</div>' +
+        '<div class="tot"><div><small>Riel</small><b id="tk"></b></div><div><small>Dollars</small><b id="tu"></b></div></div>' +
+        (st.id && !st.busy ? '<div class="off"><b>No answer from Zoho.</b> Tap Try again: it saves only one time.' + (st.fails > 1 ? '<br>Still no answer? Send the owner a photo. Lock the drawer.' : '') + '</div>' : '') +
+        '<div class="msg" id="msg" role="alert"></div>' + button('save', st.busy ? 'Saving …' : st.id ? 'Try again' : st.second ? 'Save the second count' : 'Save the count') +
+        (st.busy || st.id ? '' : button('back', 'Back', 'back') + (st.kept && !st.second ? '<div class="far">' + button('clear', 'Clear all numbers', 'back') + '</div>' : ''));
+    },
+    again: function () {
+      return '<div class="shop">PINK BUNNY</div><div class="tick a s1">!</div><div class="word a">Not the same</div><div class="sub s2">as Zoho. Please do this:</div>' +
+        '<div class="todo"><div><b>1.</b> Is every cash sale <b>PAID</b>? Look at today&#39;s invoices in Zoho.</div><div><b>2.</b> Then count all papers one more time.</div></div>' + button('recount', 'Count again');
+    },
+    same: function () { return end(true, 'The same', 'The same as Zoho. The count is saved.'); },
+    old: function () { return end(false, 'Saved', 'Not the same as Zoho, as last time. The accountant will check it.'); },
+    swap: function () { return end(true, 'Saved', 'The money is right, but riel and dollars were exchanged. The accountant will correct Zoho.'); },
+    check: function () { return end(false, 'Saved', 'The count is not the same as Zoho. The accountant will check it.'); }
+  };
+
+  function show(view) {
+    if (view) st.view = view; if (app.getAttribute('data-view') !== st.view) born = first = Date.now();
+    app.setAttribute('data-view', st.view); app.innerHTML = '<div class="wrap">' + views[st.view]() + '</div>';
+    if (st.view === 'count') { sums(); awake(); } else if (lock) { lock.release(); lock = null; }
+    window.scrollTo(0, 0);
+    var o = app.querySelector('.off'); if (o && o.scrollIntoView) o.scrollIntoView({ block: 'center' });
+  }
+  function say(text, question) { st.msg = text; var e = document.getElementById('msg'); if (e) { e.innerHTML = m(text); e.className = 'msg' + (question ? ' q' : ''); if (text && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' }); } }
+  function sums() {
+    var o = C.read(st.t); document.getElementById('tk').innerHTML = m(C.riel(o.khr)); document.getElementById('tu').textContent = C.dollars(o.usd);
+    [].forEach.call(app.querySelectorAll('[data-s]'), function (e) { var k = e.getAttribute('data-s'); e.classList.toggle('bad', o.bad.indexOf(k) >= 0); e.classList.toggle('ask', st.ask && o.empty.indexOf(k) >= 0); });
+    return o;
+  }
+  var lock = null;
+  function awake() { try { if (lock || document.hidden || !navigator.wakeLock) return; navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }, function () { }); } catch (e) { } }
+  setInterval(function () { if (!document.hidden && !st.busy && Date.now() - seen >= HOUR) { seen = Date.now(); begin(); } }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden || !st) return; if (!st.busy && Date.now() - seen >= HOUR) { seen = Date.now(); return begin(); } if (st.view === 'count') awake(); });
+
+  function newId() { var a = new Uint8Array(16), t = '', i; crypto.getRandomValues(a); for (i = 0; i < 16; i++) t += ('0' + a[i].toString(16)).slice(-2); return t; }
+  function send(o) {
+    var mine = ++turn, over = false, q = { a: 'count', id: st.id, old: st.old, by: st.by, n: o.n, or: o.or, od: o.od }, t;
+    st.busy = true; st.msg = ''; st.ask = false; keep(); show();
+    function none() { if (over || mine !== turn) return; over = true; clearTimeout(t); st.busy = false; st.fails++; show(); }
+    t = setTimeout(none, window.countWait || 20000);
+    window.countSend(q).then(function (w) {
+      if (WORDS.indexOf(w) < 0) return none();
+      if (mine !== turn || st.id !== q.id) return; over = true; clearTimeout(t);
+      var by = st.by, now = Date.now(), typed = st.t;
+      put(LAST, { at: now, by: by, res: w });
+      st = fresh(); st.by = by; st.view = w;
+      if (w === 'again') { st.second = true; st.t = typed; st.at = st.got = now; }
+      keep(); show();
+    }, none);
+  }
+  var acts = {
+    who: function (b) { st.by = window.countNames[Number(b.getAttribute('data-i'))]; keep(); show('count'); },
+    back: function () { var i; st.ask = false; st.msg = ''; if (!st.second) for (i in st.t) if (st.t[i]) st.kept = clock(st.at); show('start'); },
+    clear: function () { var by = st.by, old = st.old; st = fresh(); st.by = by; st.old = old; st.at = Date.now(); keep(); show('count'); },
+    recount: function () { show(Date.now() - st.at > OLD ? 'start' : 'count'); },
+    home: function () { st = fresh(); keep(); show('start'); },
+    save: function () {
+      var o = sums(), now = Date.now();
+      if (st.id) { if (now - st.sent <= TRY) return send(o); st.old = st.old.slice(0, 32) + st.id; st.id = ''; st.sent = 0; st.fails = 0; keep(); show(); return say('This count is too old. Check the numbers and save again.'); }
+      if (st.second && st.at === st.got && now - st.got < (window.countPause || 10000)) return say('Count all papers first, then save.');
+      if (o.err) { st.ask = false; sums(); return say(o.err); }
+      if (o.empty.length && !(st.ask && now - askAt >= 1500)) { if (!st.ask) askAt = now; st.ask = true; sums(); return say('Empty: ' + o.empty.map(C.label).join(', ') + '. No paper there? Tap Save again.', true); }
+      st.id = newId(); st.sent = st.at = now; st.fails = 0; send(o);
+    }
+  };
+  app.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-act]') : null; var now = Date.now(); seen = now; if (!b) return; if (now - born >= 0 && now - born < 700 && now - first < 1500) { born = now; return; } if (!b.disabled) acts[b.getAttribute('data-act')](b); });
+  app.addEventListener('input', function (e) { var k = e.target.getAttribute('data-n'); if (!k || st.busy || st.id) return; st.t[k] = e.target.value; st.at = seen = Date.now(); st.ask = false; keep(); sums(); if (st.msg) say(''); });
+  app.addEventListener('focusin', function (e) { if (e.target.tagName === 'INPUT' && e.target.value) try { e.target.select(); } catch (x) { } });
+  app.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); var a = [].slice.call(app.querySelectorAll('input')), i = a.indexOf(e.target); if (a[i + 1]) a[i + 1].focus(); else e.target.blur(); });
+  function begin() {
+    var some = false, p = get(KEEP), ok = p && typeof p === 'object' && p.t && typeof p.t === 'object' && window.countNames.indexOf(p.by) >= 0 && Date.now() - p.at < HOUR && Date.now() - p.at > -HOUR;
+    st = fresh();
+    if (!ok) { put(KEEP, null); return show(); }
+    C.KEYS.concat('or', 'od').forEach(function (k) { if (p.t[k]) { st.t[k] = String(p.t[k]).slice(0, 12); some = true; } });
+    st.by = p.by; st.at = p.at; st.second = !!p.second; st.old = String(p.old || '');
+    if (p.id && Date.now() - p.sent <= TRY) { st.id = p.id; st.sent = p.sent; st.fails = 1; return show('count'); }
+    if (p.id) st.old = st.old.slice(0, 32) + String(p.id);
+    if (some) st.kept = clock(p.at); keep(); show(st.second || Date.now() - p.at > OLD ? 'start' : 'count');
+  }
+  begin();
+})();
+
+</script>
+</body></html>
