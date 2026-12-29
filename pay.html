@@ -55,6 +55,25 @@
   .ok .sub { font-size: 17px; color: #555; margin-top: 10px; min-height: 24px; }
   .partdone .ok .tick { background: #d97706; }
   .partdone .ok .word { color: #b45309; }
+  /* Cash with change (29 Dec 2026): PAID keeps the change and its slots on the screen until the cashier taps Done. */
+  .giving .ok .tick { width: 72px; height: 72px; margin: 10px auto 2px; font-size: 46px; line-height: 72px; }
+  .giving .ok .word { font-size: 38px; line-height: 46px; }
+  .okg { display: none; width: min(92vw, 380px); margin: 6px auto 0; }
+  .giving .okg { display: block; }
+  .giving .ok .sub { display: none; } /* its words stand bigger in the yellow box; they come back after Done */
+  .okg .from { font-size: 17px; line-height: 24px; color: #555; margin-bottom: 6px; }
+  #okGiveWord { font-size: min(18px, 5.8vw); }
+  .okg .give { margin-top: 10px; border-radius: 10px; background: #fef3c7; border: 2px solid #f59e0b; padding: 8px; font-size: 18px; }
+  .okg .give b { display: block; font-size: 30px; line-height: 38px; }
+  .okg .save { display: block; width: 100%; margin-top: 10px; background: #15803d; font-family: inherit; font-size: 22px; font-weight: 600; }
+  .okg .give .gl { display: block; font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .okg .give .sr { display: flex; gap: 4px; margin-top: 4px; }
+  .okg .give .sr i { flex: 1; min-width: 0; font-style: normal; border: 2px solid #d1d5db; border-radius: 7px; background: #f9fafb; color: #9ca3af; padding: 3px 0 4px; line-height: 1.15; }
+  .okg .give .sr i small { display: block; font-size: 13px; font-weight: 700; color: inherit; }
+  .okg .give .sr i b { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .okg .give .sr i.on { border-color: #15803d; background: #dcfce7; color: #14532d; }
+  .okg .give .sr i.w3 { flex: 3.1; }
+  .okg .give .sr i.w2 { flex: 2.05; }
   .cashbtn { display: block; width: 100%; margin-top: 10px; padding: 10px 6px; font-family: inherit; background: #15803d; }
   .cashbtn span { display: block; font-size: 16px; line-height: 20px; }
   .cashbtn b { display: block; font-size: 26px; line-height: 32px; }
@@ -238,6 +257,7 @@
     <div class="tick">&#10003;</div>
     <div class="word" id="okWord"></div>
     <div class="sub" id="okSub"></div>
+    <div class="okg"><div class="from" id="okFrom"></div><div class="give"><span id="okGiveWord"></span><div id="okGive"></div></div><button class="save" id="okDone">Done, change given</button></div>
   </div>
   <div class="payview">
   <div class="sqr" id="stockQr" style="display:none">Staff: after the scan, wait for the SUNMI. Not PAID? Tell the accountant.</div>
@@ -328,7 +348,7 @@ function tick() {
 // so a person who reads this page's address still cannot make it say PAID.
 // Without c, without internet or without a message, the page works as before: 15 minutes, then closed by hand.
 var RELAY = 'ntfy.sh';
-var CLOSE_MS = 3000, PART_MS = 5000; // how long PAID and PART PAID stay on the screen
+var CLOSE_MS = 3000, PART_MS = 5000, GIVE_MS = 180000, GIVE_WORD = 60000; // how long PAID and PART PAID stay on the screen
 var LATE_MS = 10 * 60000;            // after the 15 minutes it still listens this long, for a late bank alert
 var check = /^[0-9a-f]{64}$/.test(p.get('c') || '') ? p.get('c') : '';
 var finished = false, frame = null, mine = 0;
@@ -343,6 +363,8 @@ function cashTaken() {
   if (!k) { try { var m = JSON.parse(localStorage.getItem('pbcash')) || {}, v = m[sale]; if (v && v.at > Date.now() - 30 * 60000 && v.at <= Date.now() + 60000) { k = String(v.k || '').slice(0, 40); d = String(v.d || '').slice(0, 12); } } catch (e) {} }
   return k ? { k: k, d: /^\d+(\.\d{1,2})?$/.test(d) ? d : '' } : null;
 }
+var giveFrom = 0, giveSeen = 0, giveOld = null; // since when the PAID page asks for the change (also over a reload), since when this page shows it, and its clock
+function giveArm() { [GIVE_WORD, GIVE_MS].forEach(function (ms) { var w = giveFrom + ms - Date.now(); if (w > 0) setTimeout(function () { giveOld(ms); }, w + 50); }); }
 function finish(kind) {
   if (finished) return;
   if (window.cashGuard && window.cashGuard(kind)) return; // Part 2: see "Cash, Part 2" below
@@ -361,11 +383,32 @@ function finish(kind) {
   if (back && p.get('bk') !== '1') keep('bk', '1');
   if (part || back) document.body.classList.add('partdone'); // orange: not everything is paid
   if (cn || back) { document.body.classList.add('cashpaid'); return; } // stays open: the cashier must read it, the SUNMI says STILL DUE
-  setTimeout(function () {
+  var closeUp = function () {
     window.close();
     // Some phone browsers do not let a page close itself.
     setTimeout(function () { $('okSub').textContent = (rest ? rest + (/[.!?]$/.test(rest) ? ' ' : '. ') : '') + 'You can close this page.'; }, 800);
-  }, part ? (window.partLines || p.get('gl') ? 10000 : PART_MS) : rest ? 6000 : CLOSE_MS);
+  };
+  // The change of a cash sale is still to give ("giving", see paidGive): the cashier closes the page with Done, or it closes after GIVE_MS.
+  // After 1 minute the words get careful ("if not given yet", the same words as a second tap on PAID): a forgotten page never makes a second cashier pay twice.
+  var giving = function () { return document.body.classList.contains('giving'); }, line = function (w) { rest = rest.replace(/Give the change(, if not given yet)?:/, w); $('okSub').textContent = rest; };
+  giveOld = function (atLeast, late) { // atLeast: a timer has waited that long, whatever the phone's clock says now; late: a reload after the 3 minutes
+    var d = Math.max(Date.now() - giveFrom, atLeast || 0), on = giving(); if (!on && !late) return;
+    if (d >= GIVE_MS) { document.body.classList.remove('giving'); line('Give the change, if not given yet:'); if (on) setTimeout(closeUp, 6000); }
+    else if (d >= GIVE_WORD) $('okGiveWord').textContent = 'Give the change, if not given yet';
+  };
+  $('okDone').addEventListener('click', function () {
+    var d = Date.now() - giveSeen; if (!giving() || d >= 0 && d < 1000) return; // Done stands where Save the cash stood: a second tap by mistake does nothing
+    document.body.classList.remove('giving'); line('Change given:'); keep('gd', '1'); keep('cl', rest); closeUp();
+  });
+  // Nobody tapped Done and the next sale is opened on this phone (its page signs in, see pages()): the box goes and this page closes,
+  // so the change of the last customer never stands in front of the next one.
+  window.addEventListener('storage', function (e) {
+    if (!giving() || e && e.key && e.key !== 'pbnewest') return;
+    var m = pages(), k; for (k in m) if (k !== sale && m[k] > mine && m[k] < Date.now() + (MINUTES + 1) * 60000) { document.body.classList.remove('giving'); line('Give the change, if not given yet:'); closeUp(); return; }
+  });
+  if (!part && window.paidGive) window.paidGive();
+  setTimeout(function () { if (!giveSeen) closeUp(); }, part ? (window.partLines || p.get('gl') ? 10000 : PART_MS) : rest ? 6000 : CLOSE_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { giveOld(GIVE_WORD); if (giving()) giveArm(); } }); // seen again: the careful words; the phone slept in between: its timers stood still
 }
 function take(text) {
   var m = null;
@@ -857,6 +900,20 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       cash2.lines = 'Cash ' + cash2.text + ' + KHQR ' + (currency === 'USD' ? money(r.u) : fmt(r.r) + ' ៛') + '.';
       window.paidLines = cash2.lines; keep('cl', cash2.lines); keep('cs', cash2.mode + '.' + cash2.kr + '.' + cash2.ud + '.' + currency);
     };
+    // PAID with change to give: how much and from which slot, on the PAID page. gf = since when, gd = 1 (Done was tapped): a reload never asks again.
+    window.paidGive = function () {
+      if (!cash2.saved || cash2.twin || cash2.mode !== 'all' || !(cash2.gu > 0 || cash2.gr > 0) || p.get('gd') === '1') return;
+      giveFrom = Number(p.get('gf')); var again = giveFrom > 0; // again: this page was loaded a second time
+      if (!(again && giveFrom <= Date.now())) { giveFrom = Date.now() - (again ? GIVE_WORD : 0); keep('gf', String(giveFrom)); } // a gf later than the clock: it was set back
+      if (Date.now() - giveFrom >= GIVE_MS) { giveOld(0, true); return; }
+      $('okGiveWord').textContent = 'Give the change now';
+      $('okGive').innerHTML = '<b>' + notes(cash2.gr, cash2.gu) + '</b><span class="gl">Take from the drawer:</span>' + slotMap(cash2.gu, cash2.gr);
+      $('okFrom').textContent = 'Cash from the customer: ' + cash2.text;
+      document.body.classList.add('giving');
+      giveSeen = Date.now(); giveOld(again ? GIVE_WORD : 0);
+      giveArm();
+      if (window.scrollTo) window.scrollTo(0, 0);
+    };
     var banner = function () { $('cashBanner').textContent = '✓ Cash ' + cash2.text + ' is saved in Zoho'; $('cashBanner').style.display = ''; };
     // The cash is saved: the QR for the rest. Zoho's balance is now exactly this rest, so the bank part records it as a whole payment.
     var showRest = function () {
@@ -956,9 +1013,9 @@ if (!(riel >= 100) || riel % 100 !== 0 || riel > 100000000) {
       }
       cash2.twin = p.get('ct') === '1';
       if (ke) { end(ke[1], ke[2]); return true; } // an end screen
-      if (finished) return true; // PAID already, shown above
+      if (finished) { if (p.get('gf') && !document.body.classList.contains('partdone')) window.paidGive(); return true; } // PAID already, shown above
       if (!cs) return false; // nothing sent from this page: it starts as usual
-      if (cd === '2' && !cash2.twin) { window.paidLines = cash2.lines; finish('paid'); return true; }
+      if (cd === '2' && !cash2.twin) { if (!p.get('gf')) keep('gd', '1'); window.paidLines = cash2.lines; finish('paid'); return true; } // no gf: PAID on the page of before 29 Dec, its change is not asked again
       if (cash2.saved && cash2.mode === 'rest') { // the rest QR, ended: a reload never shows a part QR again
         deadline = 0; $('change').style.display = 'none'; $('next').style.display = '';
         $('nextPart').textContent = 'The cash is in Zoho. For the rest, close this page and tap PAID again.';
